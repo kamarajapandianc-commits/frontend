@@ -37,6 +37,23 @@ export interface Property {
   lastVisitDate: string;
 }
 
+export interface SolidWasteCollection {
+  id: string;
+  propertyId: string;
+  ownerName: string;
+  ownerPhone: string;
+  doorNumber: string;
+  wardNumber: string;
+  street: string;
+  photoUri: string;
+  isSegregated: boolean;
+  collectedAt: string;
+  latitude: number;
+  longitude: number;
+  smsSent: boolean;
+  smsContent?: string;
+}
+
 export interface Bill {
   id: string;
   propertyId: string;
@@ -105,14 +122,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-1',
     propertyNumber: 'TP-W03-00125',
-    ownerName: 'Kamaraj Pandian',
+    ownerName: 'காமராஜ் பாண்டியன்',
     ownerPhone: '9845621470',
     doorNumber: '12/45',
     wardNumber: '03',
-    street: 'Main Road',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~6 meters away
+    street: 'மெயின் ரோடு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 + 0.00004,
     longitude: 77.789240 + 0.00003,
     propertyType: 'Residential',
@@ -123,14 +139,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-2',
     propertyNumber: 'TP-W03-00126',
-    ownerName: 'Muthu Krishnan',
+    ownerName: 'முத்து கிருஷ்ணன்',
     ownerPhone: '9876543210',
     doorNumber: '12/46',
     wardNumber: '03',
-    street: 'Main Road',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~18 meters away
+    street: 'மெயின் ரோடு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 - 0.00012,
     longitude: 77.789240 + 0.00010,
     propertyType: 'Residential',
@@ -141,14 +156,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-3',
     propertyNumber: 'TP-W03-00127',
-    ownerName: 'K. S. Pandian',
+    ownerName: 'கே. எஸ். பாண்டியன்',
     ownerPhone: '8765432109',
     doorNumber: '15/A',
     wardNumber: '03',
-    street: 'Sannasi Street',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~34 meters away
+    street: 'சன்னாசி தெரு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 + 0.00025,
     longitude: 77.789240 - 0.00020,
     propertyType: 'Commercial',
@@ -159,14 +173,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-4',
     propertyNumber: 'TP-W03-00128',
-    ownerName: 'Meenakshi Sundaram',
+    ownerName: 'மீனாட்சி சுந்தரம்',
     ownerPhone: '7654321098',
     doorNumber: '18/4',
     wardNumber: '03',
-    street: 'Sannasi Street',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~95 meters away
+    street: 'சன்னாசி தெரு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 - 0.00075,
     longitude: 77.789240 - 0.00045,
     propertyType: 'Residential',
@@ -177,14 +190,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-5',
     propertyNumber: 'TP-W03-00129',
-    ownerName: 'Senthamil Selvan',
+    ownerName: 'செந்தமிழ் செல்வன்',
     ownerPhone: '9443214578',
     doorNumber: '25/12',
     wardNumber: '03',
-    street: 'Bazaar Street',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~210 meters away
+    street: 'பஜார் தெரு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 + 0.00150,
     longitude: 77.789240 + 0.00130,
     propertyType: 'Commercial',
@@ -195,14 +207,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-6',
     propertyNumber: 'TP-W04-00210',
-    ownerName: 'Anjali Devi',
+    ownerName: 'அஞ்சலி தேவி',
     ownerPhone: '9988776655',
     doorNumber: '4/88',
     wardNumber: '04',
-    street: 'Pillayar Kovil Street',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~480 meters away
+    street: 'பிள்ளையார் கோவில் தெரு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 - 0.00350,
     longitude: 77.789240 - 0.00280,
     propertyType: 'Residential',
@@ -213,14 +224,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-7',
     propertyNumber: 'TP-W04-00211',
-    ownerName: 'Ramanathan Chettiar',
+    ownerName: 'ராமநாதன் செட்டியார்',
     ownerPhone: '9842105478',
     doorNumber: '10/5',
     wardNumber: '04',
-    street: 'Bazaar Street',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~720 meters away
+    street: 'பஜார் தெரு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 + 0.00510,
     longitude: 77.789240 - 0.00420,
     propertyType: 'Industrial',
@@ -231,14 +241,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-8',
     propertyNumber: 'TP-W04-00212',
-    ownerName: 'Selvi Karuppiah',
+    ownerName: 'செல்வி கருப்பையா',
     ownerPhone: '9486251478',
     doorNumber: '42/1',
     wardNumber: '04',
-    street: 'Pillayar Kovil Street',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~1.2 km away
+    street: 'பிள்ளையார் கோவில் தெரு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 - 0.00950,
     longitude: 77.789240 + 0.00750,
     propertyType: 'Residential',
@@ -249,14 +258,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-9',
     propertyNumber: 'TP-W05-00045',
-    ownerName: 'Ganesan Murugan',
+    ownerName: 'கணேசன் முருகன்',
     ownerPhone: '7373562410',
     doorNumber: '9/11',
     wardNumber: '05',
-    street: 'Railway Road',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~2.5 km away
+    street: 'இரயில்வே ரோடு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 + 0.01850,
     longitude: 77.789240 - 0.01520,
     propertyType: 'Agricultural',
@@ -267,14 +275,13 @@ export const initialProperties: Property[] = [
   {
     id: 'prop-10',
     propertyNumber: 'TP-W05-00046',
-    ownerName: 'Dr. Ramesh Kumar',
+    ownerName: 'டாக்டர். ரமேஷ் குமார்',
     ownerPhone: '9443562145',
     doorNumber: '100/3',
     wardNumber: '05',
-    street: 'Hospital Road',
-    village: 'Peraiyur',
-    district: 'Madurai',
-    // ~3.2 km away
+    street: 'அரசு மருத்துவமனை ரோடு',
+    village: 'பேரையூர்',
+    district: 'மதுரை',
     latitude: 9.735821 - 0.02250,
     longitude: 77.789240 + 0.02100,
     propertyType: 'Commercial',
@@ -283,6 +290,87 @@ export const initialProperties: Property[] = [
     lastVisitDate: '2026-07-13',
   }
 ];
+
+export const initialCollections: SolidWasteCollection[] = [
+  {
+    id: 'col-1',
+    propertyId: 'prop-1',
+    ownerName: 'காமராஜ் பாண்டியன்',
+    ownerPhone: '9845621470',
+    doorNumber: '12/45',
+    wardNumber: '03',
+    street: 'மெயின் ரோடு',
+    photoUri: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?q=80&w=400',
+    isSegregated: true,
+    collectedAt: '2026-07-14 09:30:15',
+    latitude: 9.735861,
+    longitude: 77.789270,
+    smsSent: false
+  },
+  {
+    id: 'col-2',
+    propertyId: 'prop-2',
+    ownerName: 'முத்து கிருஷ்ணன்',
+    ownerPhone: '9876543210',
+    doorNumber: '12/46',
+    wardNumber: '03',
+    street: 'மெயின் ரோடு',
+    photoUri: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?q=80&w=400',
+    isSegregated: true,
+    collectedAt: '2026-07-14 10:15:22',
+    latitude: 9.735701,
+    longitude: 77.789340,
+    smsSent: false
+  },
+  {
+    id: 'col-3',
+    propertyId: 'prop-4',
+    ownerName: 'மீனாட்சி சுந்தரம்',
+    ownerPhone: '7654321098',
+    doorNumber: '18/4',
+    wardNumber: '03',
+    street: 'சன்னாசி தெரு',
+    photoUri: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=400',
+    isSegregated: false,
+    collectedAt: '2026-07-14 11:02:00',
+    latitude: 9.735071,
+    longitude: 77.788790,
+    smsSent: true,
+    smsContent: 'உங்கள் குப்பை உங்கள் பொறுப்பு! மீனாட்சி சுந்தரம் அவர்களே, தயவுசெய்து உங்கள் வீட்டு குப்பைகளை மக்கும் மற்றும் மக்காத குப்பைகளாக பிரித்து வழங்குமாறு கேட்டுக்கொள்கிறோம்.'
+  },
+  {
+    id: 'col-4',
+    propertyId: 'prop-8',
+    ownerName: 'செல்வி கருப்பையா',
+    ownerPhone: '9486251478',
+    doorNumber: '42/1',
+    wardNumber: '04',
+    street: 'பிள்ளையார் கோவில் தெரு',
+    photoUri: 'https://images.unsplash.com/photo-1598228723793-52759bba2457?q=80&w=400',
+    isSegregated: true,
+    collectedAt: '2026-07-13 16:30:00',
+    latitude: 9.726321,
+    longitude: 77.796740,
+    smsSent: false
+  },
+  {
+    id: 'col-5',
+    propertyId: 'prop-10',
+    ownerName: 'டாக்டர். ரமேஷ் குமார்',
+    ownerPhone: '9443562145',
+    doorNumber: '100/3',
+    wardNumber: '05',
+    street: 'அரசு மருத்துவமனை ரோடு',
+    photoUri: 'https://images.unsplash.com/photo-1582407947304-fd86f028f716?q=80&w=400',
+    isSegregated: false,
+    collectedAt: '2026-07-13 14:15:00',
+    latitude: 9.713321,
+    longitude: 77.810240,
+    smsSent: true,
+    smsContent: 'உங்கள் குப்பை உங்கள் பொறுப்பு! டாக்டர். ரமேஷ் குமார் அவர்களே, தயவுசெய்து உங்கள் வீட்டு குப்பைகளை மக்கும் மற்றும் மக்காத குப்பைகளாக பிரித்து வழங்குமாறு கேட்டுக்கொள்கிறோம்.'
+  }
+];
+
 
 export const initialBills: Bill[] = [
   // prop-1 (Kamaraj) - Total Due: 3100

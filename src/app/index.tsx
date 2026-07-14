@@ -25,16 +25,16 @@ export default function SplashScreen() {
     <View style={styles.container}>
       <View style={styles.logoContainer}>
         <View style={styles.logoBackground}>
-          <MaterialCommunityIcons name="home-city" size={60} color={Colors.primary} />
+          <MaterialCommunityIcons name="recycle" size={60} color={Colors.primary} />
         </View>
-        <Text style={styles.titleTamil}>தமிழ்நாடு பேரூராட்சி</Text>
+        <Text style={styles.titleTamil}>உங்கள் குப்பை உங்கள் பொறுப்பு</Text>
         <Text style={styles.titleEnglish}>TOWN PANCHAYAT</Text>
-        <Text style={styles.subtitle}>Geo-Tagged Property & Tax Management</Text>
+        <Text style={styles.subtitle}>திடக்கழிவு மேலாண்மை மற்றும் சேகரிப்பு</Text>
       </View>
       
       <View style={styles.footer}>
         <ActivityIndicator size="large" color={Colors.white} style={styles.loader} />
-        <Text style={styles.version}>Version 1.0.0 (Beta)</Text>
+        <Text style={styles.version}>Version 2.0.0 (Solid Waste Management)</Text>
       </View>
     </View>
   );

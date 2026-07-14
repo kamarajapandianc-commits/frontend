@@ -7,12 +7,14 @@ import {
   initialVisits,
   initialComplaints,
   initialNotices,
+  initialCollections,
   Property,
   Bill,
   Payment,
   Visit,
   Complaint,
   Notice,
+  SolidWasteCollection,
   mockOfficers
 } from '../data/sampleData';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
@@ -31,6 +33,7 @@ interface AppContextType {
   visits: Visit[];
   complaints: Complaint[];
   notices: Notice[];
+  collections: SolidWasteCollection[];
   
   // State modifiers
   addProperty: (property: Omit<Property, 'id' | 'propertyNumber'>) => void;
@@ -38,6 +41,7 @@ interface AppContextType {
   addVisit: (visit: Omit<Visit, 'id' | 'visitedAt' | 'officerId' | 'officerName'>) => void;
   addComplaint: (complaint: Omit<Complaint, 'id' | 'createdAt' | 'status'>) => void;
   addNotice: (notice: Omit<Notice, 'id' | 'deliveredStatus'> & { deliveredStatus: Notice['deliveredStatus'] }) => void;
+  addSolidWasteCollection: (collection: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => void;
   
   // GPS hook exposure
   locationHook: ReturnType<typeof useCurrentLocation>;
@@ -46,7 +50,7 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isTamil, setIsTamil] = useState<boolean>(false);
+  const [isTamil, setIsTamil] = useState<boolean>(true); // Default to Tamil as requested
   const [currentOfficer, setCurrentOfficer] = useState<any | null>(null);
   
   const [properties, setProperties] = useState<Property[]>(initialProperties);
@@ -55,6 +59,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [visits, setVisits] = useState<Visit[]>(initialVisits);
   const [complaints, setComplaints] = useState<Complaint[]>(initialComplaints);
   const [notices, setNotices] = useState<Notice[]>(initialNotices);
+  const [collections, setCollections] = useState<SolidWasteCollection[]>(initialCollections);
   
   const locationHook = useCurrentLocation();
 
@@ -65,11 +70,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const savedLang = await AsyncStorage.getItem('app_lang');
         if (savedLang) {
           setIsTamil(savedLang === 'tamil');
+        } else {
+          // If no language is saved, save tamil as default
+          await AsyncStorage.setItem('app_lang', 'tamil');
         }
         
         const savedOfficer = await AsyncStorage.getItem('app_officer');
         if (savedOfficer) {
           setCurrentOfficer(JSON.parse(savedOfficer));
+        }
+
+        const savedCollections = await AsyncStorage.getItem('app_collections');
+        if (savedCollections) {
+          setCollections(JSON.parse(savedCollections));
+        }
+
+        const savedProperties = await AsyncStorage.getItem('app_properties');
+        if (savedProperties) {
+          setProperties(JSON.parse(savedProperties));
         }
       } catch (e) {
         console.error('Failed to load storage values', e);
@@ -106,19 +124,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // 1. Add Property
   const addProperty = (newProp: Omit<Property, 'id' | 'propertyNumber'>) => {
-    const ward = newProp.wardNumber;
-    const countInWard = properties.filter(p => p.wardNumber === ward).length + 1;
-    const formattedCount = String(countInWard).padStart(5, '0');
-    const propertyNumber = `TP-W${ward}-${formattedCount}`;
     const id = `prop-${Date.now()}`;
     
-    const createdProperty: Property = {
-      ...newProp,
-      id,
-      propertyNumber,
-    };
-    
-    setProperties(prev => [createdProperty, ...prev]);
+    setProperties(prev => {
+      const ward = newProp.wardNumber;
+      const countInWard = prev.filter(p => p.wardNumber === ward).length + 1;
+      const formattedCount = String(countInWard).padStart(5, '0');
+      const propertyNumber = `TP-W${ward}-${formattedCount}`;
+
+      const createdProperty: Property = {
+        ...newProp,
+        id,
+        propertyNumber,
+      };
+
+      const updated = [createdProperty, ...prev];
+      AsyncStorage.setItem('app_properties', JSON.stringify(updated)).catch(e => console.error(e));
+      return updated;
+    });
 
     // Create default mock taxes for the new property
     const newBills: Bill[] = [
@@ -231,6 +254,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setNotices(prev => [record, ...prev]);
   };
 
+  // 6. Add Solid Waste Collection
+  const addSolidWasteCollection = (newCol: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => {
+    const record: SolidWasteCollection = {
+      ...newCol,
+      id: `col-${Date.now()}`,
+      collectedAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+    };
+    const updated = [record, ...collections];
+    setCollections(updated);
+    AsyncStorage.setItem('app_collections', JSON.stringify(updated)).catch(err => console.error(err));
+  };
+
   return (
     <AppContext.Provider value={{
       isTamil,
@@ -244,11 +279,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       visits,
       complaints,
       notices,
+      collections,
       addProperty,
       payBill,
       addVisit,
       addComplaint,
       addNotice,
+      addSolidWasteCollection,
       locationHook,
     }}>
       {children}

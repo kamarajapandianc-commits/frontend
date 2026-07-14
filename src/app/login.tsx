@@ -92,22 +92,22 @@ export default function LoginScreen() {
           {/* Header section inside card */}
           <View style={styles.cardHeader}>
             <View style={styles.logoCircle}>
-              <MaterialCommunityIcons name="home-city" size={38} color={Colors.primary} />
+              <MaterialCommunityIcons name="recycle" size={38} color={Colors.primary} />
             </View>
-            <Text style={styles.titleTamil}>தமிழ்நாடு பேரூராட்சி</Text>
+            <Text style={styles.titleTamil}>உங்கள் குப்பை உங்கள் பொறுப்பு</Text>
             <Text style={styles.titleEnglish}>TOWN PANCHAYAT</Text>
-            <Text style={styles.appSubtitle}>Smart Property & Tax Collector</Text>
+            <Text style={styles.appSubtitle}>திடக்கழிவு சேகரிப்பு கள அதிகாரி செயலி</Text>
           </View>
 
           {/* Form fields */}
           <View style={styles.form}>
             {/* Panchayat Dropdown Selector */}
-            <Text style={styles.label}>{translate('Select Panchayat', isTamil)}</Text>
+            <Text style={styles.label}>{isTamil ? 'பேரூராட்சியைத் தேர்ந்தெடுக்கவும்' : translate('Select Panchayat', isTamil)}</Text>
             <TouchableOpacity
               onPress={() => setShowPanchayatList(!showPanchayatList)}
               style={styles.dropdownBtn}
             >
-              <Text style={styles.dropdownBtnText}>{selectedPanchayat}</Text>
+              <Text style={styles.dropdownBtnText}>{isTamil && selectedPanchayat === 'Peraiyur Town Panchayat' ? 'பேரையூர் பேரூராட்சி' : selectedPanchayat}</Text>
               <Ionicons
                 name={showPanchayatList ? 'chevron-up' : 'chevron-down'}
                 size={20}
@@ -126,14 +126,14 @@ export default function LoginScreen() {
                     }}
                     style={styles.dropdownItem}
                   >
-                    <Text style={styles.dropdownItemText}>{p}</Text>
+                    <Text style={styles.dropdownItemText}>{isTamil && p === 'Peraiyur Town Panchayat' ? 'பேரையூர் பேரூராட்சி' : p}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             )}
 
             {/* Email Field */}
-            <Text style={styles.label}>{translate('Officer Email / ID', isTamil)}</Text>
+            <Text style={styles.label}>{isTamil ? 'அதிகாரியின் மின்னஞ்சல் (மின்னஞ்சல் முகவரி)' : translate('Officer Email / ID', isTamil)}</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="person-outline" size={20} color={Colors.textSecondary} style={styles.inputIcon} />
               <TextInput
@@ -148,7 +148,7 @@ export default function LoginScreen() {
             </View>
 
             {/* Password Field */}
-            <Text style={styles.label}>{translate('Password', isTamil)}</Text>
+            <Text style={styles.label}>{isTamil ? 'கடவுச்சொல்' : translate('Password', isTamil)}</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="lock-closed-outline" size={20} color={Colors.textSecondary} style={styles.inputIcon} />
               <TextInput
@@ -180,10 +180,10 @@ export default function LoginScreen() {
                   size={20}
                   color={Colors.primary}
                 />
-                <Text style={styles.checkboxLabel}>{translate('Remember me', isTamil)}</Text>
+                <Text style={styles.checkboxLabel}>{isTamil ? 'என்னை நினைவில் கொள்க' : translate('Remember me', isTamil)}</Text>
               </TouchableOpacity>
               <TouchableOpacity>
-                <Text style={styles.forgotPassText}>{translate('Forgot Password?', isTamil)}</Text>
+                <Text style={styles.forgotPassText}>{isTamil ? 'கடவுச்சொல் மறந்ததா?' : translate('Forgot Password?', isTamil)}</Text>
               </TouchableOpacity>
             </View>
 
@@ -195,20 +195,20 @@ export default function LoginScreen() {
               disabled={loading}
             >
               <Text style={styles.loginBtnText}>
-                {loading ? translate('Logging in...', isTamil) : translate('Login', isTamil)}
+                {loading ? (isTamil ? 'உள்நுழைகிறது...' : translate('Logging in...', isTamil)) : (isTamil ? 'உள்நுழையவும்' : translate('Login', isTamil))}
               </Text>
             </TouchableOpacity>
 
             {/* Biometric login */}
             <View style={styles.dividerRow}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{translate('OR', isTamil)}</Text>
+              <Text style={styles.dividerText}>{isTamil ? 'அல்லது' : translate('OR', isTamil)}</Text>
               <View style={styles.dividerLine} />
             </View>
 
             <TouchableOpacity onPress={handleBiometricLogin} style={styles.biometricBtn}>
               <Ionicons name="finger-print-outline" size={24} color={Colors.primary} style={{ marginRight: 8 }} />
-              <Text style={styles.biometricBtnText}>{translate('Use Biometric Login', isTamil)}</Text>
+              <Text style={styles.biometricBtnText}>{isTamil ? 'கைரேகை மூலம் உள்நுழைக' : translate('Use Biometric Login', isTamil)}</Text>
             </TouchableOpacity>
           </View>
         </View>

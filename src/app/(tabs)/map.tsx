@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Platform, Scrol
 import { useRouter } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
-import { AppHeader, translate } from '../../components/AppComponents';
+import { AppHeader } from '../../components/AppComponents';
 import Colors from '../../constants/Colors';
 import useResponsive from '../../hooks/useResponsive';
 
@@ -24,12 +24,28 @@ if (Platform.OS !== 'web') {
 }
 
 export default function MapScreen() {
-  const { isTamil, properties, bills } = useApp();
+  const { isTamil, properties, collections, locationHook } = useApp();
   const router = useRouter();
   const responsive = useResponsive();
 
   const [selectedWard, setSelectedWard] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
+
+  React.useEffect(() => {
+    if (Platform.OS === 'web') {
+      const handleMapMessage = (event: MessageEvent) => {
+        if (event.data && event.data.type === 'select_house') {
+          const houseId = event.data.id;
+          router.push({
+            pathname: '/(tabs)/camera',
+            params: { forceMatchedId: houseId }
+          });
+        }
+      };
+      window.addEventListener('message', handleMapMessage);
+      return () => window.removeEventListener('message', handleMapMessage);
+    }
+  }, [router]);
 
   // Center of Peraiyur
   const initialRegion = {
@@ -39,48 +55,45 @@ export default function MapScreen() {
     longitudeDelta: 0.015,
   };
 
-  // Compile properties with their calculated tax status and pending amount
-  const propertiesWithTax = useMemo(() => {
+  // Compile properties with their solid waste collection status
+  const propertiesWithWasteStatus = useMemo(() => {
     return properties.map(p => {
-      const propBills = bills.filter(b => b.propertyId === p.id);
-      const pendingAmount = propBills.reduce((sum, b) => sum + b.pendingAmount, 0);
-      const totalAmount = propBills.reduce((sum, b) => sum + b.totalAmount, 0);
-      const paidAmount = propBills.reduce((sum, b) => sum + b.paidAmount, 0);
+      const colToday = collections.find(c => c.propertyId === p.id);
       
-      let statusColor = Colors.unverified;
-      let statusText = 'Unverified';
+      let statusColor = Colors.unverified; // Grey
+      let statusText = 'இன்னும் சேகரிக்கப்படவில்லை';
+      let statusCode = 'Pending';
 
-      if (p.verificationStatus === 'Unverified') {
-        statusColor = Colors.unverified;
-        statusText = 'Unverified';
-      } else if (pendingAmount === 0 && totalAmount > 0) {
-        statusColor = Colors.paid;
-        statusText = 'Paid';
-      } else if (paidAmount > 0 && pendingAmount > 0) {
-        statusColor = Colors.partial;
-        statusText = 'Partially Paid';
-      } else if (pendingAmount > 0) {
-        statusColor = Colors.pending;
-        statusText = 'Unpaid';
+      if (colToday) {
+        if (colToday.isSegregated) {
+          statusColor = Colors.paid; // Green
+          statusText = 'குப்பை பிரித்து வழங்கப்பட்டது';
+          statusCode = 'Segregated';
+        } else {
+          statusColor = Colors.pending; // Red
+          statusText = 'குப்பை பிரிக்கப்படவில்லை';
+          statusCode = 'Unsegregated';
+        }
       }
 
       return {
         ...p,
-        pendingAmount,
         statusColor,
-        statusText
+        statusText,
+        statusCode,
+        colToday
       };
     });
-  }, [properties, bills]);
+  }, [properties, collections]);
 
   // Apply filters
   const filteredProperties = useMemo(() => {
-    return propertiesWithTax.filter(p => {
+    return propertiesWithWasteStatus.filter(p => {
       const wardMatch = selectedWard === 'All' || p.wardNumber === selectedWard;
-      const statusMatch = selectedStatus === 'All' || p.statusText === selectedStatus;
+      const statusMatch = selectedStatus === 'All' || p.statusCode === selectedStatus;
       return wardMatch && statusMatch;
     });
-  }, [propertiesWithTax, selectedWard, selectedStatus]);
+  }, [propertiesWithWasteStatus, selectedWard, selectedStatus]);
 
   // 1. Render Legend Header
   const renderLegend = () => (
@@ -88,19 +101,15 @@ export default function MapScreen() {
       <View style={styles.legendRow}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: Colors.paid }]} />
-          <Text style={styles.legendLabel}>{translate('Paid', isTamil)}</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: Colors.partial }]} />
-          <Text style={styles.legendLabel}>{translate('Partially Paid', isTamil)}</Text>
+          <Text style={styles.legendLabel}>பிரித்து வழங்கியது (ஆம்)</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: Colors.pending }]} />
-          <Text style={styles.legendLabel}>{translate('Unpaid', isTamil)}</Text>
+          <Text style={styles.legendLabel}>பிரிக்காதவை (இல்லை)</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: Colors.unverified }]} />
-          <Text style={styles.legendLabel}>{translate('Unverified', isTamil)}</Text>
+          <Text style={styles.legendLabel}>இன்னும் சேகரிக்கப்படாதவை</Text>
         </View>
       </View>
     </View>
@@ -110,8 +119,7 @@ export default function MapScreen() {
   const renderFilters = () => (
     <View style={styles.filterSection}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-        {/* Ward select */}
-        <Text style={styles.filterLabel}>{translate('Ward', isTamil)}:</Text>
+        <Text style={styles.filterLabel}>வார்டு:</Text>
         {['All', '03', '04', '05'].map(w => (
           <TouchableOpacity
             key={w}
@@ -119,23 +127,27 @@ export default function MapScreen() {
             style={[styles.filterChip, selectedWard === w && styles.filterChipActive]}
           >
             <Text style={[styles.filterChipText, selectedWard === w && styles.filterChipTextActive]}>
-              {w === 'All' ? translate('All Wards', isTamil) : `Ward ${w}`}
+              {w === 'All' ? 'அனைத்து வார்டுகள்' : `வார்டு ${w}`}
             </Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-        {/* Status select */}
-        <Text style={styles.filterLabel}>{translate('Status', isTamil)}:</Text>
-        {['All', 'Paid', 'Partially Paid', 'Unpaid', 'Unverified'].map(s => (
+        <Text style={styles.filterLabel}>நிலை:</Text>
+        {[
+          { code: 'All', name: 'அனைத்தும்' },
+          { code: 'Segregated', name: 'பிரித்து வழங்கியது' },
+          { code: 'Unsegregated', name: 'பிரிக்காதவை' },
+          { code: 'Pending', name: 'சேகரிக்கப்படாதவை' }
+        ].map(s => (
           <TouchableOpacity
-            key={s}
-            onPress={() => setSelectedStatus(s)}
-            style={[styles.filterChip, selectedStatus === s && styles.filterChipActive]}
+            key={s.code}
+            onPress={() => setSelectedStatus(s.code)}
+            style={[styles.filterChip, selectedStatus === s.code && styles.filterChipActive]}
           >
-            <Text style={[styles.filterChipText, selectedStatus === s && styles.filterChipTextActive]}>
-              {translate(s, isTamil)}
+            <Text style={[styles.filterChipText, selectedStatus === s.code && styles.filterChipTextActive]}>
+              {s.name}
             </Text>
           </TouchableOpacity>
         ))}
@@ -143,18 +155,19 @@ export default function MapScreen() {
     </View>
   );
 
-  const handleMarkerCalloutPress = (id: string) => {
+  const handleMarkerCalloutPress = (p: any) => {
+    // Navigate directly to Camera screen to collect waste from this house
     router.push({
-      pathname: '/property/details',
-      params: { id }
+      pathname: '/(tabs)/camera',
+      params: { forceMatchedId: p.id }
     });
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <AppHeader
-        title="Map"
-        subtitle={translate('Google Map view', isTamil)}
+        title="வரைபடம்"
+        subtitle="திடக்கழிவு சேகரிப்பு கள வரைபடம்"
         isTamil={isTamil}
       />
 
@@ -162,23 +175,90 @@ export default function MapScreen() {
       {renderFilters()}
 
       <View style={styles.mapContainer}>
-        {MapView && Marker ? (
-          // Real Native Maps
-          <MapView style={styles.map} initialRegion={initialRegion}>
+        {Platform.OS === 'web' ? (
+          <iframe
+            srcDoc={`
+              <!DOCTYPE html>
+              <html>
+              <head>
+                <meta charset="utf-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+                <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                <style>
+                  html, body, #map { height: 100%; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+                  .leaflet-popup-content-wrapper { border-radius: 12px; padding: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+                  .leaflet-popup-content { font-size: 13px; color: #1e293b; line-height: 1.5; }
+                  .custom-icon { display: flex; justify-content: center; align-items: center; }
+                </style>
+              </head>
+              <body>
+                <div id="map"></div>
+                <script>
+                  var map = L.map('map').setView([${initialRegion.latitude}, ${initialRegion.longitude}], 14);
+                  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                  }).addTo(map);
+
+                  // User location marker
+                  var userLat = ${locationHook.location?.latitude || initialRegion.latitude};
+                  var userLng = ${locationHook.location?.longitude || initialRegion.longitude};
+                  L.circle([userLat, userLng], {
+                    color: '#2563EB',
+                    fillColor: '#3B82F6',
+                    fillOpacity: 0.5,
+                    radius: 150
+                  }).addTo(map).bindPopup("<b>உங்கள் தற்போதைய இருப்பிடம் (அதிகாரி)</b>");
+
+                  // Plot properties
+                  var props = ${JSON.stringify(filteredProperties)};
+                  props.forEach(function(p) {
+                    var iconColor = p.statusColor;
+                    var customIcon = L.divIcon({
+                      className: 'custom-icon',
+                      html: '<div style="background-color:' + iconColor + '; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.35);"></div>',
+                      iconSize: [18, 18],
+                      iconAnchor: [9, 9]
+                    });
+
+                    var m = L.marker([p.latitude, p.longitude], { icon: customIcon }).addTo(map);
+                    var html = '<div>' +
+                      '<h4 style="margin:0 0 4px 0; color:#0f172a; font-size:13px; font-weight:bold;">' + p.ownerName + '</h4>' +
+                      '<p style="margin:0 0 6px 0; color:#475569; font-size:11px;">கதவு எண்: ' + p.doorNumber + ' தெரு: ' + p.street + '</p>' +
+                      '<p style="margin:0 0 8px 0; color:' + p.statusColor + '; font-weight:bold; font-size:11px;">' + p.statusText + '</p>' +
+                      '<button onclick="window.parent.postMessage({type:\\'select_house\\', id:\\'' + p.id + '\\'}, \\'*\\')" style="background-color:#166534; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:bold; cursor:pointer; width:100%; font-size:11px;">கழிவு விவரம் சேகரி</button>' +
+                      '</div>';
+                    m.bindPopup(html);
+                  });
+                </script>
+              </body>
+              </html>
+            `}
+            style={{ width: '100%', height: '100%', border: 0 }}
+            title="Leaflet Map"
+          />
+        ) : MapView && Marker ? (
+          // Real Native Maps showing houses and collection status
+          <MapView 
+            style={styles.map} 
+            initialRegion={initialRegion}
+            showsUserLocation={true}
+            followsUserLocation={true}
+          >
             {filteredProperties.map((p) => (
               <Marker
                 key={p.id}
                 coordinate={{ latitude: p.latitude, longitude: p.longitude }}
                 pinColor={p.statusColor}
               >
-                <Callout onPress={() => handleMarkerCalloutPress(p.id)}>
+                <Callout onPress={() => handleMarkerCalloutPress(p)}>
                   <View style={styles.calloutCard}>
                     <Text style={styles.calloutTitle}>{p.ownerName}</Text>
-                    <Text style={styles.calloutSub}>{p.propertyNumber} • {p.doorNumber}</Text>
+                    <Text style={styles.calloutSub}>கதவு எண்: {p.doorNumber} • வார்டு {p.wardNumber}</Text>
                     <Text style={[styles.calloutPending, { color: p.statusColor }]}>
-                      {p.pendingAmount > 0 ? `Pending: ₹${p.pendingAmount.toLocaleString()}` : 'Fully Paid'}
+                      {p.statusText}
                     </Text>
-                    <Text style={styles.calloutTap}>Tap to view details</Text>
+                    <Text style={styles.calloutTap}>பதிவு செய்ய அழுத்தவும்</Text>
                   </View>
                 </Callout>
               </Marker>
@@ -188,25 +268,24 @@ export default function MapScreen() {
           // Fallback Visual Grid Map (Simulators & Web)
           <View style={styles.fallbackContainer}>
             <View style={styles.fallbackGrid}>
-              <Text style={styles.fallbackGridTitle}>🛰️ PERAIYUR PANCHAYAT COORDINATE CANVAS (MOCK MAP)</Text>
+              <Text style={styles.fallbackGridTitle}>🛰️ பேரையூர் பேரூராட்சி திடக்கழிவு சேகரிப்பு வரைபடக் கட்டம்</Text>
               
               <ScrollView contentContainerStyle={styles.canvasScroll}>
                 <View style={styles.canvas}>
-                  {/* Center Dot */}
+                  {/* Center Dot - Panchayat Office */}
                   <View style={[styles.centerPoint, { top: '50%', left: '50%' }]}>
-                    <Text style={styles.centerPointText}>Panchayat Office</Text>
+                    <Text style={styles.centerPointText}>பேரூராட்சி அலுவலகம்</Text>
                   </View>
 
                   {/* Draw mock properties as pins inside visual coordinate space */}
-                  {filteredProperties.map((p, idx) => {
-                    // Compute coordinate offsets to display on canvas relative to center
+                  {filteredProperties.map((p) => {
                     const topPercent = 50 + (initialRegion.latitude - p.latitude) * 5000;
                     const leftPercent = 50 + (p.longitude - initialRegion.longitude) * 5000;
 
                     return (
                       <TouchableOpacity
                         key={p.id}
-                        onPress={() => handleMarkerCalloutPress(p.id)}
+                        onPress={() => handleMarkerCalloutPress(p)}
                         style={[
                           styles.fallbackPin,
                           {
@@ -219,7 +298,9 @@ export default function MapScreen() {
                         <MaterialCommunityIcons name="home" size={14} color={Colors.white} />
                         <View style={styles.pinPopup}>
                           <Text style={styles.pinPopupName}>{p.ownerName}</Text>
-                          <Text style={styles.pinPopupText}>₹{p.pendingAmount}</Text>
+                          <Text style={[styles.pinPopupText, { color: Colors.white, fontSize: 6 }]}>
+                            {p.doorNumber}
+                          </Text>
                         </View>
                       </TouchableOpacity>
                     );
@@ -228,12 +309,21 @@ export default function MapScreen() {
               </ScrollView>
               
               <Text style={styles.fallbackInstruction}>
-                Map simulation grid running. Click on any house marker to inspect the bills.
+                வரைபடச் சிமுலேட்டர் இயங்குகிறது. ஏதேனும் ஒரு வீட்டின் குறியீட்டை அழுத்தி சேகரிப்பைப் பதிவு செய்யலாம்.
               </Text>
             </View>
           </View>
         )}
       </View>
+
+      {/* Floating Action Button for Adding Houses */}
+      <TouchableOpacity 
+        style={styles.floatingAddButton}
+        onPress={() => router.push('/property/add')}
+      >
+        <Ionicons name="add" size={20} color={Colors.white} />
+        <Text style={styles.floatingAddButtonText}>புதிய வீடு</Text>
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -245,7 +335,7 @@ const styles = StyleSheet.create({
   },
   legendContainer: {
     backgroundColor: Colors.white,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
@@ -253,6 +343,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
+    paddingHorizontal: 8,
   },
   legendItem: {
     flexDirection: 'row',
@@ -262,10 +353,10 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    marginRight: 5,
+    marginRight: 6,
   },
   legendLabel: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: 'bold',
     color: Colors.textSecondary,
   },
@@ -282,10 +373,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   filterLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 'bold',
     color: Colors.text,
-    marginRight: 6,
+    marginRight: 8,
     width: 45,
   },
   filterChip: {
@@ -319,8 +410,8 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   calloutCard: {
-    width: 150,
-    padding: 4,
+    width: 160,
+    padding: 6,
   },
   calloutTitle: {
     fontSize: 13,
@@ -333,13 +424,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   calloutPending: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
+    marginBottom: 4,
   },
   calloutTap: {
     fontSize: 9,
     color: Colors.blue,
-    marginTop: 4,
+    fontWeight: 'bold',
+    marginTop: 2,
     textDecorationLine: 'underline',
   },
   
@@ -363,7 +456,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   fallbackGridTitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: 'bold',
     color: Colors.primary,
     textAlign: 'center',
@@ -398,7 +491,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     position: 'absolute',
     top: 14,
-    width: 80,
+    width: 100,
     textAlign: 'center',
   },
   fallbackPin: {
@@ -430,6 +523,7 @@ const styles = StyleSheet.create({
     color: Colors.white,
     fontSize: 7,
     fontWeight: '700',
+    textAlign: 'center',
   },
   pinPopupText: {
     color: '#38BDF8',
@@ -441,5 +535,30 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
     marginTop: 10,
+    lineHeight: 15,
+  },
+  floatingAddButton: {
+    position: 'absolute',
+    bottom: 24,
+    right: 24,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 6,
+  },
+  floatingAddButtonText: {
+    color: Colors.white,
+    fontWeight: 'bold',
+    marginLeft: 4,
+    fontSize: 13,
   },
 });
+
+

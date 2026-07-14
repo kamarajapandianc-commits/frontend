@@ -14,131 +14,133 @@ export default function ProfileScreen() {
 
   const handleLogout = () => {
     Alert.alert(
-      translate('Logout', isTamil),
-      translate('Are you sure you want to logout?', isTamil),
+      'வெளியேறு',
+      'நீங்கள் கணக்கிலிருந்து நிச்சயமாக வெளியேற வேண்டுமா?',
       [
         {
-          text: 'Yes',
+          text: 'ஆம்',
           onPress: async () => {
             await logoutOfficer();
             router.replace('/login');
           }
         },
-        { text: 'Cancel', style: 'cancel' }
+        { text: 'இல்லை', style: 'cancel' }
       ]
     );
   };
 
   const handleBackup = () => {
     Alert.alert(
-      translate('Offline Data Backup', isTamil),
-      translate('All local geo-tagged visits, complaints and payment receipts have been backed up to the device storage.', isTamil)
+      'உள்ளூர் தரவு காப்புப்பிரதி',
+      'திடக்கழிவு சேகரிப்புத் தரவுகள், புகைப்படங்கள் மற்றும் குறுஞ்செய்தி விவரங்கள் அனைத்தும் உங்கள் சாதனத்தில் வெற்றிகரமாகச் சேமிக்கப்பட்டன.'
     );
   };
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <AppHeader
-        title="Profile"
-        subtitle={translate('Officer Settings', isTamil)}
+        title="சுயவிவரம்"
+        subtitle="அதிகாரியின் விவரங்கள் மற்றும் அமைப்புகள்"
         isTamil={isTamil}
       />
 
-      <ScrollView contentContainerStyle={[styles.container, { padding: responsive.padding }]}>
-        {/* Officer info card */}
-        <View style={styles.profileCard}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>
-              {currentOfficer?.name ? currentOfficer.name.split(' ').map((n: string) => n[0]).join('') : 'OF'}
+      <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <View style={[styles.responsiveContainer, { padding: responsive.padding }]}>
+          {/* Officer info card */}
+          <View style={styles.profileCard}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarText}>
+                {currentOfficer?.name ? currentOfficer.name.split(' ').map((n: string) => n[0]).join('') : 'OF'}
+              </Text>
+            </View>
+            <Text style={styles.profileName}>{currentOfficer?.name || 'கள அதிகாரி'}</Text>
+            <Text style={styles.profileRole}>
+              {currentOfficer?.role === 'admin' ? 'பேரூராட்சி நிர்வாக அதிகாரி' : 'துப்புரவு களப் பணி கண்காணிப்பாளர்'}
             </Text>
-          </View>
-          <Text style={styles.profileName}>{currentOfficer?.name || 'Officer Name'}</Text>
-          <Text style={styles.profileRole}>
-            {currentOfficer?.role === 'admin' ? 'Panchayat Admin' : 'Field Tax Collector'}
-          </Text>
-          <View style={styles.badgeRow}>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>Ward: {currentOfficer?.ward || '03'}</Text>
-            </View>
-            <View style={[styles.badge, { backgroundColor: Colors.primaryLight }]}>
-              <Text style={[styles.badgeText, { color: Colors.primary }]}>Active</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Settings options */}
-        <Text style={styles.sectionTitle}>{translate('System Settings', isTamil)}</Text>
-        
-        <View style={styles.settingsGroup}>
-          {/* Bilingual setting */}
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="language" size={22} color={Colors.primary} style={styles.settingIcon} />
-              <View>
-                <Text style={styles.settingLabel}>{translate('Bilingual Interface (Tamil)', isTamil)}</Text>
-                <Text style={styles.settingSubLabel}>Toggle interface language to Tamil</Text>
+            <View style={styles.badgeRow}>
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>வார்டு: {currentOfficer?.ward || '03'}</Text>
+              </View>
+              <View style={[styles.badge, { backgroundColor: Colors.primaryLight }]}>
+                <Text style={[styles.badgeText, { color: Colors.primary }]}>செயலில் உள்ளார்</Text>
               </View>
             </View>
-            <Switch
-              value={isTamil}
-              onValueChange={toggleLanguage}
-              trackColor={{ false: '#CBD5E1', true: Colors.secondary }}
-              thumbColor={isTamil ? Colors.primary : '#F1F5F9'}
-            />
           </View>
 
-          {/* Biometrics */}
-          <View style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="finger-print" size={22} color={Colors.primary} style={styles.settingIcon} />
-              <View>
-                <Text style={styles.settingLabel}>{translate('Biometric Quick Login', isTamil)}</Text>
-                <Text style={styles.settingSubLabel}>Login using Fingerprint/Face ID</Text>
+          {/* Settings options */}
+          <Text style={styles.sectionTitle}>கணினி அமைப்புகள்</Text>
+          
+          <View style={styles.settingsGroup}>
+            {/* Bilingual setting */}
+            <View style={styles.settingItem}>
+              <View style={styles.settingLeft}>
+                <Ionicons name="language" size={22} color={Colors.primary} style={styles.settingIcon} />
+                <View>
+                  <Text style={styles.settingLabel}>தமிழ் இடைமுகம்</Text>
+                  <Text style={styles.settingSubLabel}>இருமொழி மாற்றத்திற்கான பொத்தான்</Text>
+                </View>
               </View>
+              <Switch
+                value={isTamil}
+                onValueChange={toggleLanguage}
+                trackColor={{ false: '#CBD5E1', true: Colors.secondary }}
+                thumbColor={isTamil ? Colors.primary : '#F1F5F9'}
+              />
             </View>
-            <Switch
-              value={true}
-              trackColor={{ false: '#CBD5E1', true: Colors.secondary }}
-              thumbColor={Colors.primary}
-              disabled
-            />
+
+            {/* Biometrics */}
+            <View style={styles.settingItem}>
+              <View style={styles.settingLeft}>
+                <Ionicons name="finger-print" size={22} color={Colors.primary} style={styles.settingIcon} />
+                <View>
+                  <Text style={styles.settingLabel}>கைரேகை விரைவு உள்நுழைவு</Text>
+                  <Text style={styles.settingSubLabel}>விரைவாக உள்நுழைய கைரேகையைப் பயன்படுத்துக</Text>
+                </View>
+              </View>
+              <Switch
+                value={true}
+                trackColor={{ false: '#CBD5E1', true: Colors.secondary }}
+                thumbColor={Colors.primary}
+                disabled
+              />
+            </View>
+
+            {/* Sync status */}
+            <TouchableOpacity onPress={handleBackup} style={styles.settingItemClick}>
+              <View style={styles.settingLeft}>
+                <Ionicons name="cloud-upload-outline" size={22} color={Colors.primary} style={styles.settingIcon} />
+                <View>
+                  <Text style={styles.settingLabel}>உள்ளூர் தரவுகளை ஒத்திசைக்கவும்</Text>
+                  <Text style={styles.settingSubLabel}>புகைப்படங்கள் மற்றும் விபரங்களை சேமிக்கவும்</Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
           </View>
 
-          {/* Sync status */}
-          <TouchableOpacity onPress={handleBackup} style={styles.settingItemClick}>
-            <View style={styles.settingLeft}>
-              <Ionicons name="cloud-upload-outline" size={22} color={Colors.primary} style={styles.settingIcon} />
-              <View>
-                <Text style={styles.settingLabel}>{translate('Backup & Sync Offline Records', isTamil)}</Text>
-                <Text style={styles.settingSubLabel}>Sync collected bills and geo-photos</Text>
-              </View>
+          {/* Info & Logout */}
+          <Text style={styles.sectionTitle}>பேரூராட்சி ஆதரவு மற்றும் விவரங்கள்</Text>
+          
+          <View style={styles.settingsGroup}>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>பேரூராட்சி பெயர்</Text>
+              <Text style={styles.infoVal}>{currentOfficer?.panchayat === 'Peraiyur Town Panchayat' ? 'பேரையூர் பேரூராட்சி' : 'பேரையூர் பேரூராட்சி'}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.textSecondary} />
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>மாவட்டம்</Text>
+              <Text style={styles.infoVal}>மதுரை</Text>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>அதிகாரியின் மின்னஞ்சல் / ஐடி</Text>
+              <Text style={styles.infoVal}>{currentOfficer?.email || 'officer@panchayat.in'}</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
+            <MaterialCommunityIcons name="logout" size={20} color={Colors.white} style={{ marginRight: 6 }} />
+            <Text style={styles.logoutButtonText}>வெளியேறவும்</Text>
           </TouchableOpacity>
         </View>
-
-        {/* Info & Logout */}
-        <Text style={styles.sectionTitle}>{translate('Account Support', isTamil)}</Text>
-        
-        <View style={styles.settingsGroup}>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{translate('Panchayat Name', isTamil)}</Text>
-            <Text style={styles.infoVal}>{currentOfficer?.panchayat || 'Peraiyur Town Panchayat'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{translate('District', isTamil)}</Text>
-            <Text style={styles.infoVal}>Madurai</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>{translate('Officer Email / ID', isTamil)}</Text>
-            <Text style={styles.infoVal}>{currentOfficer?.email || 'officer@panchayat.in'}</Text>
-          </View>
-        </View>
-
-        <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
-          <MaterialCommunityIcons name="logout" size={20} color={Colors.white} style={{ marginRight: 6 }} />
-          <Text style={styles.logoutButtonText}>{translate('Logout', isTamil)}</Text>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -148,6 +150,14 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+  },
+  responsiveContainer: {
+    maxWidth: 1000,
+    width: '100%',
+    alignSelf: 'center',
   },
   container: {
     flexGrow: 1,

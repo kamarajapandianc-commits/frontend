@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, SafeAreaView, Alert, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
-import { AppHeader, translate } from '../../components/AppComponents';
+import { AppHeader } from '../../components/AppComponents';
 import Colors from '../../constants/Colors';
 import useResponsive from '../../hooks/useResponsive';
 
@@ -18,7 +18,7 @@ export default function AddPropertyScreen() {
 
   const [step, setStep] = useState<number>(1);
 
-  // Form State
+  // Form States
   const [doorNumber, setDoorNumber] = useState('');
   const [wardNumber, setWardNumber] = useState('03');
   const [street, setStreet] = useState('');
@@ -41,17 +41,26 @@ export default function AddPropertyScreen() {
     }
   }, [capturedPhoto]);
 
+  // Auto-fill GPS location if available on load to make tagging easy
+  useEffect(() => {
+    if (locationHook.location && latitude === null) {
+      setLatitude(locationHook.location.latitude);
+      setLongitude(locationHook.location.longitude);
+      setGpsAccuracy(locationHook.location.accuracy);
+    }
+  }, [locationHook.location]);
+
   const handleDetectGPS = () => {
     if (locationHook.location) {
       setLatitude(locationHook.location.latitude);
       setLongitude(locationHook.location.longitude);
       setGpsAccuracy(locationHook.location.accuracy);
       Alert.alert(
-        translate('GPS Tagged', isTamil),
-        `Coordinates captured successfully:\nLat: ${locationHook.location.latitude.toFixed(6)}\nLng: ${locationHook.location.longitude.toFixed(6)}`
+        'ஜிபிஎஸ் பதிவு செய்யப்பட்டது',
+        `இருப்பிடக் குறியீடுகள் வெற்றிகரமாக எடுக்கப்பட்டன:\nஅட்சரேகை: ${locationHook.location.latitude.toFixed(6)}\nதீர்க்கரேகை: ${locationHook.location.longitude.toFixed(6)}`
       );
     } else {
-      Alert.alert('GPS Error', 'Waiting for location signal. Please tap refresh GPS and try again.');
+      Alert.alert('ஜிபிஎஸ் பிழை', 'தற்போதைய இருப்பிடத்தைப் பெற முடியவில்லை. தயவுசெய்து ஜிபிஎஸ் சிக்னலை உறுதி செய்து மீண்டும் முயற்சிக்கவும்.');
     }
   };
 
@@ -64,23 +73,27 @@ export default function AddPropertyScreen() {
 
   const handleSubmit = () => {
     if (!doorNumber || !street || !ownerName || !ownerPhone) {
-      Alert.alert('Validation Error', 'Please fill in all mandatory fields.');
+      Alert.alert('சரிபார்ப்புப் பிழை', 'தயவுசெய்து அனைத்து கட்டாய விபரங்களையும் நிரப்பவும்.');
+      return;
+    }
+    if (ownerPhone.length !== 10) {
+      Alert.alert('சரிபார்ப்புப் பிழை', 'கைபேசி எண் 10 இலக்கங்களைக் கொண்டிருக்க வேண்டும்.');
       return;
     }
     if (latitude === null || longitude === null) {
-      Alert.alert('Validation Error', 'Please tag the GPS coordinates in Step 3.');
+      Alert.alert('சரிபார்ப்புப் பிழை', 'தயவுசெய்து படி 3-ல் ஜிபிஎஸ் இருப்பிடத்தை பதிவு செய்யவும்.');
       return;
     }
 
-    // Call state mod
+    // Call context to add property to state and AsyncStorage
     addProperty({
       ownerName,
       ownerPhone,
       doorNumber,
       wardNumber,
       street,
-      village: 'Peraiyur',
-      district: 'Madurai',
+      village: 'பேரையூர்',
+      district: 'மதுரை',
       latitude,
       longitude,
       propertyType,
@@ -90,11 +103,53 @@ export default function AddPropertyScreen() {
     });
 
     Alert.alert(
-      translate('Registration Success', isTamil),
-      translate('Property has been registered successfully. Water Tax and Property Tax accounts created.', isTamil),
+      'பதிவு வெற்றிகரமாக முடிந்தது',
+      'புதிய வீடு வெற்றிகரமாக பேரூராட்சியில் பதிவு செய்யப்பட்டது.',
       [
         {
-          text: 'OK',
+          text: 'சரி',
+          onPress: () => router.replace('/(tabs)/dashboard')
+        }
+      ]
+    );
+  };
+
+  const handleQuickSubmit = () => {
+    if (!doorNumber || !street || !ownerName || !ownerPhone) {
+      Alert.alert('சரிபார்ப்புப் பிழை', 'தயவுசெய்து அனைத்து கட்டாய விபரங்களையும் நிரப்பவும்.');
+      return;
+    }
+    if (ownerPhone.length !== 10) {
+      Alert.alert('சரிபார்ப்புப் பிழை', 'கைபேசி எண் 10 இலக்கங்களைக் கொண்டிருக்க வேண்டும்.');
+      return;
+    }
+
+    // Default coordinates to device GPS or Peraiyur Town Panchayat center coordinates
+    const defaultLat = locationHook.location?.latitude || 9.735821;
+    const defaultLng = locationHook.location?.longitude || 77.789240;
+
+    addProperty({
+      ownerName,
+      ownerPhone,
+      doorNumber,
+      wardNumber,
+      street,
+      village: 'பேரையூர்',
+      district: 'மதுரை',
+      latitude: defaultLat,
+      longitude: defaultLng,
+      propertyType,
+      imageUrl: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?q=80&w=400',
+      verificationStatus: 'Verified',
+      lastVisitDate: new Date().toISOString().substring(0, 10)
+    });
+
+    Alert.alert(
+      'பதிவு வெற்றிகரமாக முடிந்தது',
+      'புதிய வீடு (இருப்பிடம் மற்றும் புகைப்படமின்றி) வெற்றிகரமாகப் பதிவு செய்யப்பட்டது.',
+      [
+        {
+          text: 'சரி',
           onPress: () => router.replace('/(tabs)/dashboard')
         }
       ]
@@ -117,7 +172,7 @@ export default function AddPropertyScreen() {
             )}
           </View>
           <Text style={[styles.stepLabel, step === s && styles.stepLabelActive]}>
-            {s === 1 ? 'House' : s === 2 ? 'Owner' : s === 3 ? 'GPS' : 'Photo'}
+            {s === 1 ? 'வீடு' : s === 2 ? 'உரிமையாளர்' : s === 3 ? 'இருப்பிடம்' : 'புகைப்படம்'}
           </Text>
         </View>
       ))}
@@ -127,8 +182,8 @@ export default function AddPropertyScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <AppHeader
-        title="Add New House"
-        subtitle={translate('Register Property', isTamil)}
+        title="புதிய வீடு பதிவு"
+        subtitle="பேரூராட்சி சொத்து கணக்கு மற்றும் வரிப்பதிவு"
         isTamil={isTamil}
         showBack
         onBack={() => {
@@ -139,173 +194,188 @@ export default function AddPropertyScreen() {
 
       {renderStepIndicator()}
 
-      <ScrollView contentContainerStyle={[styles.container, { padding: responsive.padding }]}>
-        <View style={styles.formCard}>
-          {step === 1 && (
-            <View>
-              <Text style={styles.sectionHeading}>{translate('House Information', isTamil)}</Text>
-              
-              <Text style={styles.label}>{translate('Door Number', isTamil)} *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 12/45"
-                value={doorNumber}
-                onChangeText={setDoorNumber}
-              />
+      <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <View style={[styles.responsiveContainer, { padding: responsive.padding }]}>
+          <View style={styles.formCard}>
+            {step === 1 && (
+              <View>
+                <Text style={styles.sectionHeading}>படி 1: வீட்டு முகவரி விபரங்கள்</Text>
+                
+                <Text style={styles.label}>கதவு எண் (Door Number) *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="எ.கா. 12/45"
+                  value={doorNumber}
+                  onChangeText={setDoorNumber}
+                />
 
-              <Text style={styles.label}>{translate('Ward Number', isTamil)} *</Text>
-              <View style={styles.wardRow}>
-                {['03', '04', '05'].map(w => (
-                  <TouchableOpacity
-                    key={w}
-                    onPress={() => setWardNumber(w)}
-                    style={[styles.wardChip, wardNumber === w && styles.wardChipActive]}
-                  >
-                    <Text style={[styles.wardChipText, wardNumber === w && styles.wardChipTextActive]}>
-                      Ward {w}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                <Text style={styles.label}>வார்டு எண் (Ward Number) *</Text>
+                <View style={styles.wardRow}>
+                  {['03', '04', '05'].map(w => (
+                    <TouchableOpacity
+                      key={w}
+                      onPress={() => setWardNumber(w)}
+                      style={[styles.wardChip, wardNumber === w && styles.wardChipActive]}
+                    >
+                      <Text style={[styles.wardChipText, wardNumber === w && styles.wardChipTextActive]}>
+                        வார்டு {w}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
-              <Text style={styles.label}>{translate('Street', isTamil)} *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Main Road"
-                value={street}
-                onChangeText={setStreet}
-              />
+                <Text style={styles.label}>தெரு பெயர் (Street Name) *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="எ.கா. மெயின் ரோடு"
+                  value={street}
+                  onChangeText={setStreet}
+                />
 
-              <Text style={styles.label}>{translate('Property Type', isTamil)} *</Text>
-              <View style={styles.typeRow}>
-                {(['Residential', 'Commercial', 'Industrial', 'Agricultural'] as const).map(t => (
-                  <TouchableOpacity
-                    key={t}
-                    onPress={() => setPropertyType(t)}
-                    style={[styles.typeChip, propertyType === t && styles.typeChipActive]}
-                  >
-                    <Text style={[styles.typeChipText, propertyType === t && styles.typeChipTextActive]}>
-                      {translate(t, isTamil)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                <Text style={styles.label}>கட்டிட வகை (Property Type) *</Text>
+                <View style={styles.typeRow}>
+                  {[
+                    { code: 'Residential', name: 'குடியிருப்பு' },
+                    { code: 'Commercial', name: 'வணிக வளாகம்' },
+                    { code: 'Industrial', name: 'தொழிற்சாலை' },
+                    { code: 'Agricultural', name: 'விவசாயம்' }
+                  ].map(t => (
+                    <TouchableOpacity
+                      key={t.code}
+                      onPress={() => setPropertyType(t.code as any)}
+                      style={[styles.typeChip, propertyType === t.code && styles.typeChipActive]}
+                    >
+                      <Text style={[styles.typeChipText, propertyType === t.code && styles.typeChipTextActive]}>
+                        {t.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
-              <TouchableOpacity onPress={() => setStep(2)} style={styles.nextBtn}>
-                <Text style={styles.nextBtnText}>Continue to Owner Info</Text>
-                <Ionicons name="arrow-forward" size={18} color={Colors.white} />
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {step === 2 && (
-            <View>
-              <Text style={styles.sectionHeading}>{translate('Owner Information', isTamil)}</Text>
-              
-              <Text style={styles.label}>{translate('Owner Name', isTamil)} *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Kamaraj"
-                value={ownerName}
-                onChangeText={setOwnerName}
-              />
-
-              <Text style={styles.label}>{translate('Phone', isTamil)} *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 9845621470"
-                keyboardType="phone-pad"
-                maxLength={10}
-                value={ownerPhone}
-                onChangeText={setOwnerPhone}
-              />
-
-              <View style={styles.btnRow}>
-                <TouchableOpacity onPress={() => setStep(1)} style={styles.backBtn}>
-                  <Text style={styles.backBtnText}>Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setStep(3)} style={[styles.nextBtn, { flex: 1, marginLeft: 12 }]}>
-                  <Text style={styles.nextBtnText}>Continue to GPS</Text>
+                <TouchableOpacity onPress={() => setStep(2)} style={styles.nextBtn}>
+                  <Text style={styles.nextBtnText}>அடுத்து (உரிமையாளர் விபரங்கள்)</Text>
                   <Ionicons name="arrow-forward" size={18} color={Colors.white} />
                 </TouchableOpacity>
               </View>
-            </View>
-          )}
+            )}
 
-          {step === 3 && (
-            <View style={{ alignItems: 'center' }}>
-              <Text style={styles.sectionHeading}>{translate('GPS Geo-Tagging', isTamil)}</Text>
-              
-              <View style={styles.gpsShield}>
-                <Ionicons name="location" size={48} color={latitude ? Colors.paid : Colors.primary} />
-                {latitude ? (
-                  <View style={{ alignItems: 'center', marginTop: 10 }}>
-                    <Text style={styles.gpsCoordinates}>LAT: {latitude.toFixed(6)}</Text>
-                    <Text style={styles.gpsCoordinates}>LNG: {longitude?.toFixed(6)}</Text>
-                    <Text style={styles.gpsAccuracy}>Accuracy: ±{gpsAccuracy}m</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.gpsPrompt}>GPS coordinates not tagged yet.</Text>
-                )}
-              </View>
+            {step === 2 && (
+              <View>
+                <Text style={styles.sectionHeading}>படி 2: உரிமையாளர் விபரங்கள்</Text>
+                
+                <Text style={styles.label}>உரிமையாளர் பெயர் (Owner Name) *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="எ.கா. காமராஜ் பாண்டியன்"
+                  value={ownerName}
+                  onChangeText={setOwnerName}
+                />
 
-              <TouchableOpacity onPress={handleDetectGPS} style={styles.gpsTagBtn}>
-                <Ionicons name="locate" size={20} color={Colors.white} style={{ marginRight: 6 }} />
-                <Text style={styles.gpsTagBtnText}>Tag Current GPS Location</Text>
-              </TouchableOpacity>
+                <Text style={styles.label}>கைபேசி எண் (Mobile Number) *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="எ.கா. 9876543210"
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  value={ownerPhone}
+                  onChangeText={setOwnerPhone}
+                />
 
-              <View style={[styles.btnRow, { width: '100%', marginTop: 20 }]}>
-                <TouchableOpacity onPress={() => setStep(2)} style={styles.backBtn}>
-                  <Text style={styles.backBtnText}>Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (latitude === null) {
-                      Alert.alert('GPS Tag Required', 'Please tag the GPS coordinates before proceeding.');
-                      return;
-                    }
-                    setStep(4);
-                  }}
-                  style={[styles.nextBtn, { flex: 1, marginLeft: 12 }]}
-                >
-                  <Text style={styles.nextBtnText}>Continue to Photo</Text>
-                  <Ionicons name="arrow-forward" size={18} color={Colors.white} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {step === 4 && (
-            <View style={{ alignItems: 'center' }}>
-              <Text style={styles.sectionHeading}>{translate('Property Verification Photo', isTamil)}</Text>
-
-              {photoUri ? (
-                <View style={styles.capturedPhotoContainer}>
-                  <Image source={{ uri: photoUri }} style={styles.capturedPhoto} />
-                  <TouchableOpacity onPress={handleLaunchCamera} style={styles.retakePhotoBtn}>
-                    <Ionicons name="camera" size={16} color={Colors.white} />
-                    <Text style={styles.retakePhotoBtnText}>Retake Photo</Text>
+                <View style={styles.btnRow}>
+                  <TouchableOpacity onPress={() => setStep(1)} style={styles.backBtn}>
+                    <Text style={styles.backBtnText}>பின்னால்</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setStep(3)} style={[styles.nextBtn, { flex: 1, marginLeft: 12 }]}>
+                    <Text style={styles.nextBtnText}>அடுத்து (இருப்பிடம்)</Text>
+                    <Ionicons name="arrow-forward" size={18} color={Colors.white} />
                   </TouchableOpacity>
                 </View>
-              ) : (
-                <TouchableOpacity onPress={handleLaunchCamera} style={styles.launchCameraCard}>
-                  <Ionicons name="camera-outline" size={48} color={Colors.textSecondary} />
-                  <Text style={styles.launchCameraLabel}>Launch Capture Camera</Text>
-                  <Text style={styles.launchCameraSub}>Stamps GPS & timestamp on captured photo</Text>
-                </TouchableOpacity>
-              )}
 
-              <View style={[styles.btnRow, { width: '100%', marginTop: 20 }]}>
-                <TouchableOpacity onPress={() => setStep(3)} style={styles.backBtn}>
-                  <Text style={styles.backBtnText}>Back</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleSubmit} style={[styles.submitBtn, { flex: 1, marginLeft: 12 }]}>
-                  <Ionicons name="cloud-upload" size={20} color={Colors.white} style={{ marginRight: 6 }} />
-                  <Text style={styles.submitBtnText}>{translate('Register House', isTamil)}</Text>
+                <TouchableOpacity 
+                  onPress={handleQuickSubmit} 
+                  style={styles.quickSubmitBtn}
+                >
+                  <Ionicons name="save-outline" size={18} color={Colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={styles.quickSubmitBtnText}>இருப்பிடம் மற்றும் புகைப்படம் இன்றிப் பதிவு செய்க</Text>
                 </TouchableOpacity>
               </View>
-            </View>
-          )}
+            )}
+
+            {step === 3 && (
+              <View style={{ alignItems: 'center' }}>
+                <Text style={styles.sectionHeading}>படி 3: ஜிபிஎஸ் இருப்பிட பதிவு (GPS Geo-Tagging)</Text>
+                
+                <View style={styles.gpsShield}>
+                  <Ionicons name="location" size={48} color={latitude ? Colors.paid : Colors.primary} />
+                  {latitude ? (
+                    <View style={{ alignItems: 'center', marginTop: 10 }}>
+                      <Text style={styles.gpsCoordinates}>அட்சரேகை: {latitude.toFixed(6)}</Text>
+                      <Text style={styles.gpsCoordinates}>தீர்க்கரேகை: {longitude?.toFixed(6)}</Text>
+                      <Text style={styles.gpsAccuracy}>துல்லியம்: ±{gpsAccuracy} மீ</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.gpsPrompt}>ஜிபிஎஸ் இருப்பிடம் இன்னும் பதிவு செய்யப்படவில்லை.</Text>
+                  )}
+                </View>
+
+                <TouchableOpacity onPress={handleDetectGPS} style={styles.gpsTagBtn}>
+                  <Ionicons name="locate" size={20} color={Colors.white} style={{ marginRight: 6 }} />
+                  <Text style={styles.gpsTagBtnText}>தற்போதைய ஜிபிஎஸ் அளவை எடு</Text>
+                </TouchableOpacity>
+
+                <View style={[styles.btnRow, { width: '100%', marginTop: 20 }]}>
+                  <TouchableOpacity onPress={() => setStep(2)} style={styles.backBtn}>
+                    <Text style={styles.backBtnText}>பின்னால்</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (latitude === null) {
+                        Alert.alert('இருப்பிடம் தேவை', 'தயவுசெய்து படி 3-ல் ஜிபிஎஸ் இருப்பிட அளவை எடுத்த பின் தொடரவும்.');
+                        return;
+                      }
+                      setStep(4);
+                    }}
+                    style={[styles.nextBtn, { flex: 1, marginLeft: 12 }]}
+                  >
+                    <Text style={styles.nextBtnText}>அடுத்து (புகைப்படம்)</Text>
+                    <Ionicons name="arrow-forward" size={18} color={Colors.white} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {step === 4 && (
+              <View style={{ alignItems: 'center' }}>
+                <Text style={styles.sectionHeading}>படி 4: வீட்டுச் சரிபார்ப்பு புகைப்படம்</Text>
+
+                {photoUri ? (
+                  <View style={styles.capturedPhotoContainer}>
+                    <Image source={{ uri: photoUri }} style={styles.capturedPhoto} />
+                    <TouchableOpacity onPress={handleLaunchCamera} style={styles.retakePhotoBtn}>
+                      <Ionicons name="camera" size={16} color={Colors.white} />
+                      <Text style={styles.retakePhotoBtnText}>மறுபடி புகைப்படம் எடு</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity onPress={handleLaunchCamera} style={styles.launchCameraCard}>
+                    <Ionicons name="camera-outline" size={48} color={Colors.textSecondary} />
+                    <Text style={styles.launchCameraLabel}>கேமராவை இயக்கவும்</Text>
+                    <Text style={styles.launchCameraSub}>புகைப்படத்தில் ஜிபிஎஸ் இருப்பிடம் தானாகவே பதிக்கப்படும்</Text>
+                  </TouchableOpacity>
+                )}
+
+                <View style={[styles.btnRow, { width: '100%', marginTop: 20 }]}>
+                  <TouchableOpacity onPress={() => setStep(3)} style={styles.backBtn}>
+                    <Text style={styles.backBtnText}>பின்னால்</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={handleSubmit} style={[styles.submitBtn, { flex: 1, marginLeft: 12 }]}>
+                    <Ionicons name="cloud-upload" size={20} color={Colors.white} style={{ marginRight: 6 }} />
+                    <Text style={styles.submitBtnText}>வீட்டைப் பதிவு செய்க</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -361,8 +431,13 @@ const styles = StyleSheet.create({
   stepLabelActive: {
     color: Colors.primary,
   },
-  container: {
+  scrollContainer: {
     flexGrow: 1,
+  },
+  responsiveContainer: {
+    maxWidth: 600,
+    width: '100%',
+    alignSelf: 'center',
   },
   formCard: {
     backgroundColor: Colors.card,
@@ -377,7 +452,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sectionHeading: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 'bold',
     color: Colors.primary,
     marginBottom: 16,
@@ -467,7 +542,7 @@ const styles = StyleSheet.create({
   nextBtnText: {
     color: Colors.white,
     fontWeight: 'bold',
-    fontSize: 15,
+    fontSize: 14,
     marginRight: 6,
   },
   btnRow: {
@@ -487,7 +562,7 @@ const styles = StyleSheet.create({
   backBtnText: {
     color: Colors.textSecondary,
     fontWeight: 'bold',
-    fontSize: 15,
+    fontSize: 14,
   },
   gpsShield: {
     width: '100%',
@@ -500,7 +575,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   gpsCoordinates: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: 'bold',
     color: Colors.text,
     lineHeight: 20,
@@ -595,6 +670,22 @@ const styles = StyleSheet.create({
   submitBtnText: {
     color: Colors.white,
     fontWeight: 'bold',
-    fontSize: 15,
+    fontSize: 14,
+  },
+  quickSubmitBtn: {
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    borderRadius: 10,
+    height: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexDirection: 'row',
+    marginTop: 16,
+    backgroundColor: Colors.white,
+  },
+  quickSubmitBtnText: {
+    color: Colors.primary,
+    fontWeight: 'bold',
+    fontSize: 13,
   },
 });
