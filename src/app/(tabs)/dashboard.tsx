@@ -29,13 +29,13 @@ export default function DashboardScreen() {
 
   // Stats calculation
   const totalHouses = propertiesInWard.length;
-  const segregatedCount = collectionsInWard.filter(c => c.isSegregated).length;
-  const unsegregatedCount = collectionsInWard.filter(c => !c.isSegregated).length;
+  const gaveWasteCount = collectionsInWard.filter(c => c.wasteGiven).length;
+  const didNotGiveCount = collectionsInWard.filter(c => !c.wasteGiven).length;
   const pendingCount = Math.max(0, totalHouses - collectionsInWard.length);
 
   // Grouped lists
-  const segregatedList = collectionsInWard.filter(c => c.isSegregated);
-  const unsegregatedList = collectionsInWard.filter(c => !c.isSegregated);
+  const gaveWasteList = collectionsInWard.filter(c => c.wasteGiven);
+  const didNotGiveList = collectionsInWard.filter(c => !c.wasteGiven);
   const smsHistoryList = collectionsInWard.filter(c => c.smsSent);
 
   const wardLabel = selectedWard === 'All' ? 'அனைத்து வார்டுகள்' : `வார்டு ${selectedWard}`;
@@ -95,26 +95,26 @@ export default function DashboardScreen() {
               <Text style={styles.statVal}>{totalHouses}</Text>
             </View>
 
-            {/* Segregated Card */}
+            {/* Gave Waste Card */}
             <View style={[styles.statCard, { borderLeftColor: Colors.paid, width: cardWidth }]}>
               <View style={styles.statHeader}>
-                <Text style={styles.statLabel}>பிரித்து வழங்கியவை (ஆம்)</Text>
+                <Text style={styles.statLabel}>குப்பை வழங்கியவை</Text>
                 <View style={[styles.iconBg, { backgroundColor: Colors.paid + '15' }]}>
                   <MaterialCommunityIcons name="check-decagram-outline" size={20} color={Colors.paid} />
                 </View>
               </View>
-              <Text style={[styles.statVal, { color: Colors.paid }]}>{segregatedCount}</Text>
+              <Text style={[styles.statVal, { color: Colors.paid }]}>{gaveWasteCount}</Text>
             </View>
 
-            {/* Unsegregated Card */}
+            {/* Did Not Give Card */}
             <View style={[styles.statCard, { borderLeftColor: Colors.pending, width: cardWidth }]}>
               <View style={styles.statHeader}>
-                <Text style={styles.statLabel}>பிரிக்காதவை (இல்லை)</Text>
+                <Text style={styles.statLabel}>வழங்காத வீடுகள்</Text>
                 <View style={[styles.iconBg, { backgroundColor: Colors.pending + '15' }]}>
                   <MaterialCommunityIcons name="alert-decagram-outline" size={20} color={Colors.pending} />
                 </View>
               </View>
-              <Text style={[styles.statVal, { color: Colors.pending }]}>{unsegregatedCount}</Text>
+              <Text style={[styles.statVal, { color: Colors.pending }]}>{didNotGiveCount}</Text>
             </View>
 
             {/* Pending Card */}
@@ -136,7 +136,7 @@ export default function DashboardScreen() {
             onPress={() => setActiveTab('segregated')}
           >
             <Text style={[styles.tabText, activeTab === 'segregated' && styles.tabTextActive, { color: activeTab === 'segregated' ? Colors.paid : Colors.textSecondary }]}>
-              வழங்கியவர்கள் ({segregatedList.length})
+              வழங்கியவர்கள் ({gaveWasteList.length})
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -144,7 +144,7 @@ export default function DashboardScreen() {
             onPress={() => setActiveTab('unsegregated')}
           >
             <Text style={[styles.tabText, activeTab === 'unsegregated' && styles.tabTextActive, { color: activeTab === 'unsegregated' ? Colors.pending : Colors.textSecondary }]}>
-              வழங்காதவர்கள் ({unsegregatedList.length})
+              வழங்காதவர்கள் ({didNotGiveList.length})
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -160,13 +160,13 @@ export default function DashboardScreen() {
         {/* List Content */}
         <View style={styles.listContainer}>
           {activeTab === 'segregated' && (
-            segregatedList.length === 0 ? (
+            gaveWasteList.length === 0 ? (
               <View style={styles.emptyView}>
                 <Ionicons name="checkmark-circle-outline" size={48} color={Colors.paid + '40'} />
-                <Text style={styles.emptyText}>இன்று குப்பைகளைப் பிரித்து வழங்கிய வீடுகள் எதுவும் இன்னும் பதிவு செய்யப்படவில்லை.</Text>
+                <Text style={styles.emptyText}>இன்று குப்பைகளை வழங்கிய வீடுகள் எதுவும் இன்னும் பதிவு செய்யப்படவில்லை.</Text>
               </View>
             ) : (
-              segregatedList.map((item) => (
+              gaveWasteList.map((item) => (
                 <View key={item.id} style={styles.itemCard}>
                   <View style={styles.itemInfo}>
                     <Text style={styles.itemOwnerName}>{item.ownerName}</Text>
@@ -174,8 +174,10 @@ export default function DashboardScreen() {
                     <Text style={styles.itemPhone}>📞 {item.ownerPhone}</Text>
                     <Text style={styles.itemTime}>🕒 பதிவு நேரம்: {item.collectedAt.substring(11)}</Text>
                   </View>
-                  <View style={[styles.badge, { backgroundColor: Colors.paid + '15' }]}>
-                    <Text style={[styles.badgeText, { color: Colors.paid }]}>பிரித்து வழங்கப்பட்டது</Text>
+                  <View style={[styles.badge, { backgroundColor: item.isSegregated ? Colors.paid + '15' : Colors.pending + '15' }]}>
+                    <Text style={[styles.badgeText, { color: item.isSegregated ? Colors.paid : Colors.pending }]}>
+                      {item.isSegregated ? 'பிரித்து வழங்கப்பட்டது' : 'பிரிக்கப்படவில்லை'}
+                    </Text>
                   </View>
                 </View>
               ))
@@ -183,13 +185,13 @@ export default function DashboardScreen() {
           )}
 
           {activeTab === 'unsegregated' && (
-            unsegregatedList.length === 0 ? (
+            didNotGiveList.length === 0 ? (
               <View style={styles.emptyView}>
                 <Ionicons name="happy-outline" size={48} color={Colors.paid + '40'} />
-                <Text style={styles.emptyText}>பிரித்து வழங்காத வீடுகள் எதுவும் இல்லை! அனைத்து வீடுகளும் குப்பைகளைப் பிரித்து வழங்குகின்றனர்.</Text>
+                <Text style={styles.emptyText}>இன்று குப்பை வழங்காத வீடுகள் எதுவும் இன்னும் பதிவு செய்யப்படவில்லை.</Text>
               </View>
             ) : (
-              unsegregatedList.map((item) => (
+              didNotGiveList.map((item) => (
                 <View key={item.id} style={styles.itemCard}>
                   <View style={styles.itemInfo}>
                     <Text style={styles.itemOwnerName}>{item.ownerName}</Text>
@@ -199,14 +201,8 @@ export default function DashboardScreen() {
                   </View>
                   <View style={styles.itemRight}>
                     <View style={[styles.badge, { backgroundColor: Colors.pending + '15', marginBottom: 6 }]}>
-                      <Text style={[styles.badgeText, { color: Colors.pending }]}>பிரிக்கப்படவில்லை</Text>
+                      <Text style={[styles.badgeText, { color: Colors.pending }]}>வழங்கப்படவில்லை</Text>
                     </View>
-                    {item.smsSent && (
-                      <View style={styles.smsSentStatus}>
-                        <Ionicons name="chatbox-ellipses" size={14} color={Colors.blue} />
-                        <Text style={styles.smsSentText}>SMS அனுப்பப்பட்டது</Text>
-                      </View>
-                    )}
                   </View>
                 </View>
               ))
@@ -244,6 +240,15 @@ export default function DashboardScreen() {
         >
           <MaterialCommunityIcons name="home-plus" size={22} color={Colors.white} style={{ marginRight: 8 }} />
           <Text style={styles.addHouseQuickActionText}>புதிய வீடு பதிவு செய்யவும் (Add New House)</Text>
+        </TouchableOpacity>
+
+        {/* View and Print Waste Reports Action */}
+        <TouchableOpacity 
+          onPress={() => router.push('/reports/waste')} 
+          style={[styles.addHouseQuickAction, { backgroundColor: Colors.paid, marginTop: -6, marginBottom: 16 }]}
+        >
+          <MaterialCommunityIcons name="printer" size={22} color={Colors.white} style={{ marginRight: 8 }} />
+          <Text style={styles.addHouseQuickActionText}>திடக்கழிவு அறிக்கை & அச்சு (Waste Reports & Print)</Text>
         </TouchableOpacity>
 
         {/* Floating Quick Action info */}

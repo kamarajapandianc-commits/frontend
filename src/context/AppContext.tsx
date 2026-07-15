@@ -18,6 +18,9 @@ import {
   mockOfficers
 } from '../data/sampleData';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
+import { Platform } from 'react-native';
+
+const BASE_URL = Platform.OS === 'web' ? 'http://localhost:5000' : 'http://10.0.2.2:5000';
 
 interface AppContextType {
   isTamil: boolean;
@@ -42,6 +45,7 @@ interface AppContextType {
   addComplaint: (complaint: Omit<Complaint, 'id' | 'createdAt' | 'status'>) => void;
   addNotice: (notice: Omit<Notice, 'id' | 'deliveredStatus'> & { deliveredStatus: Notice['deliveredStatus'] }) => void;
   addSolidWasteCollection: (collection: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => void;
+  fetchCollectionsByDate: (date: string) => Promise<SolidWasteCollection[]>;
   
   // GPS hook exposure
   locationHook: ReturnType<typeof useCurrentLocation>;
@@ -63,15 +67,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   
   const locationHook = useCurrentLocation();
 
-  // Load persistence configurations (like logged-in officer or language preference)
+  // Load persistence configurations and fetch backend database
   useEffect(() => {
+    const fetchInitialData = async () => {
+      try {
+        const propsRes = await fetch(`${BASE_URL}/api/properties`);
+        if (propsRes.ok) {
+          const propsData = await propsRes.json();
+          // Map database property names to match frontend property keys if needed
+          const mapped = propsData.map((p: any) => ({
+            id: p.id,
+            propertyNumber: p.property_number,
+            doorNumber: p.door_number,
+            ownerName: p.owner_name,
+            ownerPhone: p.owner_phone,
+            street: p.street,
+            wardNumber: p.ward_number,
+            latitude: p.latitude,
+            longitude: p.longitude,
+            propertyType: p.property_type,
+            imageUrl: p.image_url,
+            verificationStatus: p.verification_status,
+            lastVisitDate: p.last_visit_date
+          }));
+          setProperties(mapped);
+        }
+        
+        const colRes = await fetch(`${BASE_URL}/api/collections/today`);
+        if (colRes.ok) {
+          const colData = await colRes.json();
+          const mappedCols = colData.map((c: any) => ({
+            id: c.id,
+            propertyId: c.propertyId,
+            collectedAt: c.collectedAt,
+            wasteGiven: c.wasteGiven,
+            isSegregated: c.isSegregated,
+            photoUri: c.photoUrl, // Map backend photoUrl to frontend photoUri
+            smsSent: c.smsSent,
+            ownerName: c.ownerName,
+            doorNumber: c.doorNumber,
+            street: c.street,
+            wardNumber: c.wardNumber,
+            ownerPhone: c.ownerPhone
+          }));
+          setCollections(mappedCols);
+        }
+      } catch (e) {
+        console.warn('Backend API connection failed, using local mocked states:', (e as any).message);
+      }
+    };
+
     (async () => {
       try {
         const savedLang = await AsyncStorage.getItem('app_lang');
         if (savedLang) {
           setIsTamil(savedLang === 'tamil');
         } else {
-          // If no language is saved, save tamil as default
           await AsyncStorage.setItem('app_lang', 'tamil');
         }
         
@@ -79,19 +130,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (savedOfficer) {
           setCurrentOfficer(JSON.parse(savedOfficer));
         }
-
-        const savedCollections = await AsyncStorage.getItem('app_collections');
-        if (savedCollections) {
-          setCollections(JSON.parse(savedCollections));
-        }
-
-        const savedProperties = await AsyncStorage.getItem('app_properties');
-        if (savedProperties) {
-          setProperties(JSON.parse(savedProperties));
-        }
       } catch (e) {
         console.error('Failed to load storage values', e);
       }
+      
+      // Fetch fresh data from backend
+      fetchInitialData();
     })();
   }, []);
 
@@ -106,6 +150,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const loginOfficer = async (email: string, pass: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`${BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: pass })
+      });
+
+      if (res.ok) {
+        const officer = await res.json();
+        setCurrentOfficer(officer);
+        await AsyncStorage.setItem('app_officer', JSON.stringify(officer));
+        return true;
+      }
+    } catch (e) {
+      console.warn('API login failed, using local mock credentials:', (e as any).message);
+    }
+
+    // Fallback to local mocks if server is offline
     const matched = mockOfficers.find(
       o => o.email.toLowerCase() === email.toLowerCase() && o.password === pass
     );
@@ -123,9 +185,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 1. Add Property
-  const addProperty = (newProp: Omit<Property, 'id' | 'propertyNumber'>) => {
+  const addProperty = async (newProp: Omit<Property, 'id' | 'propertyNumber'>) => {
+    try {
+      const res = await fetch(`${BASE_URL}/api/properties`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newProp)
+      });
+
+      if (res.ok) {
+        const createdProperty = await res.json();
+        const mappedProperty: Property = {
+          ...newProp,
+          id: createdProperty.id,
+          propertyNumber: createdProperty.property_number
+        };
+        setProperties(prev => [mappedProperty, ...prev]);
+        
+        // Also seed default mock taxes for the new property locally
+        const newBills: Bill[] = [
+          {
+            id: `bill-${Date.now()}-1`,
+            propertyId: createdProperty.id,
+            billType: 'Property Tax',
+            financialYear: '2026-2027',
+            totalAmount: 2000,
+            paidAmount: 0,
+            pendingAmount: 2000,
+            dueDate: '2026-07-31',
+            status: 'Unpaid'
+          },
+          {
+            id: `bill-${Date.now()}-2`,
+            propertyId: createdProperty.id,
+            billType: 'Water Tax',
+            financialYear: '2026-2027',
+            totalAmount: 1200,
+            paidAmount: 0,
+            pendingAmount: 1200,
+            dueDate: '2026-07-31',
+            status: 'Unpaid'
+          }
+        ];
+        setBills(prev => [...newBills, ...prev]);
+        return;
+      }
+    } catch (e) {
+      console.warn('Post property to API failed, falling back to local storage:', (e as any).message);
+    }
+
     const id = `prop-${Date.now()}`;
-    
     setProperties(prev => {
       const ward = newProp.wardNumber;
       const countInWard = prev.filter(p => p.wardNumber === ward).length + 1;
@@ -139,11 +248,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
 
       const updated = [createdProperty, ...prev];
-      AsyncStorage.setItem('app_properties', JSON.stringify(updated)).catch(e => console.error(e));
+      AsyncStorage.setItem('app_properties', JSON.stringify(updated)).catch(err => console.error(err));
       return updated;
     });
 
-    // Create default mock taxes for the new property
+    // Create default mock taxes for the local new property
     const newBills: Bill[] = [
       {
         id: `bill-${Date.now()}-1`,
@@ -255,7 +364,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 6. Add Solid Waste Collection
-  const addSolidWasteCollection = (newCol: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => {
+  const addSolidWasteCollection = async (newCol: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => {
+    try {
+      const res = await fetch(`${BASE_URL}/api/collections`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyId: newCol.propertyId,
+          wasteGiven: newCol.wasteGiven,
+          isSegregated: newCol.isSegregated,
+          photoUrl: newCol.photoUri, // Map frontend photoUri to backend photoUrl
+          officerId: currentOfficer?.id || 1
+        })
+      });
+
+      if (res.ok) {
+        // Refresh today's collections list from backend database to sync state
+        const todayRes = await fetch(`${BASE_URL}/api/collections/today`);
+        if (todayRes.ok) {
+          const todayData = await todayRes.json();
+          const mappedCols = todayData.map((c: any) => ({
+            id: c.id,
+            propertyId: c.propertyId,
+            collectedAt: c.collectedAt,
+            wasteGiven: c.wasteGiven,
+            isSegregated: c.isSegregated,
+            photoUri: c.photoUrl, // Map backend photoUrl to frontend photoUri
+            smsSent: c.smsSent,
+            ownerName: c.ownerName,
+            doorNumber: c.doorNumber,
+            street: c.street,
+            wardNumber: c.wardNumber,
+            ownerPhone: c.ownerPhone
+          }));
+          setCollections(mappedCols);
+        }
+        return;
+      }
+    } catch (e) {
+      console.warn('Post collection to API failed, using local storage fallback:', (e as any).message);
+    }
+
     const record: SolidWasteCollection = {
       ...newCol,
       id: `col-${Date.now()}`,
@@ -264,6 +413,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const updated = [record, ...collections];
     setCollections(updated);
     AsyncStorage.setItem('app_collections', JSON.stringify(updated)).catch(err => console.error(err));
+  };
+
+  // 7. Fetch Solid Waste Collections by Date
+  const fetchCollectionsByDate = async (date: string): Promise<SolidWasteCollection[]> => {
+    try {
+      const res = await fetch(`${BASE_URL}/api/collections/by-date?date=${date}`);
+      if (res.ok) {
+        const data = await res.json();
+        return data.map((c: any) => ({
+          id: c.id,
+          propertyId: c.propertyId,
+          collectedAt: c.collectedAt,
+          wasteGiven: c.wasteGiven,
+          isSegregated: c.isSegregated,
+          photoUri: c.photoUrl,
+          smsSent: c.smsSent,
+          ownerName: c.ownerName,
+          doorNumber: c.doorNumber,
+          street: c.street,
+          wardNumber: c.wardNumber,
+          ownerPhone: c.ownerPhone
+        }));
+      }
+    } catch (e) {
+      console.warn(`Failed to fetch collections for date ${date}:`, (e as any).message);
+    }
+    // Fallback: filter local state collections that match the date prefix
+    return collections.filter(c => c.collectedAt.startsWith(date));
   };
 
   return (
@@ -286,6 +463,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       addComplaint,
       addNotice,
       addSolidWasteCollection,
+      fetchCollectionsByDate,
       locationHook,
     }}>
       {children}

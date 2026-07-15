@@ -46,6 +46,7 @@ export interface SolidWasteCollection {
   wardNumber: string;
   street: string;
   photoUri: string;
+  wasteGiven: boolean; // true = Yes (kuduthanga), false = No (kudukalai)
   isSegregated: boolean;
   collectedAt: string;
   latitude: number;
@@ -301,6 +302,7 @@ export const initialCollections: SolidWasteCollection[] = [
     wardNumber: '03',
     street: 'மெயின் ரோடு',
     photoUri: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?q=80&w=400',
+    wasteGiven: true,
     isSegregated: true,
     collectedAt: '2026-07-14 09:30:15',
     latitude: 9.735861,
@@ -316,6 +318,7 @@ export const initialCollections: SolidWasteCollection[] = [
     wardNumber: '03',
     street: 'மெயின் ரோடு',
     photoUri: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?q=80&w=400',
+    wasteGiven: true,
     isSegregated: true,
     collectedAt: '2026-07-14 10:15:22',
     latitude: 9.735701,
@@ -331,6 +334,7 @@ export const initialCollections: SolidWasteCollection[] = [
     wardNumber: '03',
     street: 'சன்னாசி தெரு',
     photoUri: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=400',
+    wasteGiven: true,
     isSegregated: false,
     collectedAt: '2026-07-14 11:02:00',
     latitude: 9.735071,
@@ -347,6 +351,7 @@ export const initialCollections: SolidWasteCollection[] = [
     wardNumber: '04',
     street: 'பிள்ளையார் கோவில் தெரு',
     photoUri: 'https://images.unsplash.com/photo-1598228723793-52759bba2457?q=80&w=400',
+    wasteGiven: true,
     isSegregated: true,
     collectedAt: '2026-07-13 16:30:00',
     latitude: 9.726321,
@@ -362,12 +367,29 @@ export const initialCollections: SolidWasteCollection[] = [
     wardNumber: '05',
     street: 'அரசு மருத்துவமனை ரோடு',
     photoUri: 'https://images.unsplash.com/photo-1582407947304-fd86f028f716?q=80&w=400',
+    wasteGiven: true,
     isSegregated: false,
     collectedAt: '2026-07-13 14:15:00',
     latitude: 9.713321,
     longitude: 77.810240,
     smsSent: true,
     smsContent: 'உங்கள் குப்பை உங்கள் பொறுப்பு! டாக்டர். ரமேஷ் குமார் அவர்களே, தயவுசெய்து உங்கள் வீட்டு குப்பைகளை மக்கும் மற்றும் மக்காத குப்பைகளாக பிரித்து வழங்குமாறு கேட்டுக்கொள்கிறோம்.'
+  },
+  {
+    id: 'col-6',
+    propertyId: 'prop-3',
+    ownerName: 'கே. எஸ். பாண்டியன்',
+    ownerPhone: '8765432109',
+    doorNumber: '15/A',
+    wardNumber: '03',
+    street: 'சன்னாசி தெரு',
+    photoUri: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=400',
+    wasteGiven: false,
+    isSegregated: false,
+    collectedAt: '2026-07-14 11:45:00',
+    latitude: 9.735821 + 0.00025,
+    longitude: 77.789240 - 0.00020,
+    smsSent: false
   }
 ];
 

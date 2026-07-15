@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Image, Alert, SafeAreaView, ActivityIndicator, Platform, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -28,6 +29,7 @@ export default function CameraScreen() {
   
   // Solid waste form states
   const [matchedProperty, setMatchedProperty] = useState<Property | null>(null);
+  const [wasteGiven, setWasteGiven] = useState<boolean>(true);
   const [isSegregated, setIsSegregated] = useState<boolean | null>(null);
   const [showPropertySelector, setShowPropertySelector] = useState<boolean>(false);
 
@@ -85,12 +87,59 @@ export default function CameraScreen() {
     if (cameraRef.current) {
       try {
         setLoading(true);
+
+        // 1. Verify GPS location services are enabled
+        const isEnabled = await Location.hasServicesEnabledAsync();
+        if (!isEnabled) {
+          Alert.alert(
+            isTamil ? 'ஜிபிஎஸ் முடக்கப்பட்டுள்ளது' : 'GPS Location Disabled',
+            isTamil 
+              ? 'தயவுசெய்து உங்கள் மொபைலில் ஜிபிஎஸ் இருப்பிட சேவையை ஆன் செய்யவும்.'
+              : 'Please turn on GPS location services on your device to continue.'
+          );
+          setLoading(false);
+          return;
+        }
+
+        // 2. Verify and request GPS location permissions
+        let { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          const permissionReq = await Location.requestForegroundPermissionsAsync();
+          status = permissionReq.status;
+        }
+
+        if (status !== 'granted') {
+          Alert.alert(
+            isTamil ? 'அனுமதி மறுக்கப்பட்டது' : 'Permission Denied',
+            isTamil 
+              ? 'ஜிபிஎஸ் இருப்பிட அனுமதி இல்லாமல் உங்களால் புகைப்படம் எடுக்க முடியாது. அமைப்புகளில் இருப்பிட அனுமதியை இயக்கவும்.'
+              : 'GPS location permission is required. Please enable it in your device settings.'
+          );
+          setLoading(false);
+          return;
+        }
+
+        // 3. Fetch latest accurate GPS location
+        const currentPosition = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+
+        // 4. Update the location hook state
+        locationHook.simulateLocation(
+          currentPosition.coords.latitude,
+          currentPosition.coords.longitude,
+          Math.round(currentPosition.coords.accuracy || 5)
+        );
+
         const options = { quality: 0.8, base64: false };
         const data = await cameraRef.current.takePictureAsync(options);
         setPhoto(data.uri);
       } catch (error) {
         console.error('Failed to take picture:', error);
-        Alert.alert('Error', 'கேமரா புகைப்படம் எடுக்க முடியவில்லை. மாற்று வழியைப் பயன்படுத்துகிறோம்.');
+        Alert.alert(
+          isTamil ? 'பிழை' : 'Error', 
+          isTamil ? 'புகைப்படம் எடுக்க முடியவில்லை. மாற்று வழியைப் பயன்படுத்துகிறோம்.' : 'Failed to take photo. Using simulator fallback.'
+        );
         setPhoto(MOCK_HOUSE_IMAGES[0].uri);
       } finally {
         setLoading(false);
@@ -116,15 +165,15 @@ export default function CameraScreen() {
 
   const handleSaveCollection = () => {
     if (!photo || !matchedProperty) return;
-    if (isSegregated === null) {
+    if (wasteGiven && isSegregated === null) {
       Alert.alert('தேர்வு செய்க', 'குப்பை பிரித்து வழங்கப்பட்டதா இல்லையா என்பதைத் தேர்ந்தெடுக்கவும்.');
       return;
     }
 
     setLoading(true);
 
-    const smsSent = !isSegregated;
-    const smsContent = !isSegregated 
+    const smsSent = wasteGiven && !isSegregated;
+    const smsContent = smsSent 
       ? `உங்கள் குப்பை உங்கள் பொறுப்பு! ${matchedProperty.ownerName} அவர்களே, தயவுசெய்து உங்கள் வீட்டு குப்பைகளை மக்கும் மற்றும் மக்காத குப்பைகளாக பிரித்து வழங்குமாறு கேட்டுக்கொள்கிறோம். நன்றி! - பேரூராட்சி நிர்வாகம்`
       : undefined;
 
@@ -138,7 +187,8 @@ export default function CameraScreen() {
         wardNumber: matchedProperty.wardNumber,
         street: matchedProperty.street,
         photoUri: photo,
-        isSegregated,
+        wasteGiven,
+        isSegregated: wasteGiven ? !!isSegregated : false,
         latitude: lat,
         longitude: lng,
         smsSent,
@@ -147,7 +197,7 @@ export default function CameraScreen() {
 
       setLoading(false);
 
-      if (!isSegregated) {
+      if (smsSent) {
         // Warning SMS simulation alert
         Alert.alert(
           'எச்சரிக்கை குறுஞ்செய்தி அனுப்பப்பட்டது!',
@@ -159,6 +209,7 @@ export default function CameraScreen() {
                 setPhoto(null);
                 setMatchedProperty(null);
                 setIsSegregated(null);
+                setWasteGiven(true);
                 router.replace('/(tabs)/dashboard');
               }
             }
@@ -167,7 +218,9 @@ export default function CameraScreen() {
       } else {
         Alert.alert(
           'சேகரிப்பு வெற்றிகரமாகப் பதிவு செய்யப்பட்டது!',
-          'குப்பைகள் மக்கும் மற்றும் மக்காதவை என பிரிக்கப்பட்டு சேகரிக்கப்பட்டது.',
+          wasteGiven 
+            ? 'குப்பைகள் மக்கும் மற்றும் மக்காதவை என பிரிக்கப்பட்டு சேகரிக்கப்பட்டது.'
+            : 'வீட்டில் குப்பை வழங்கப்படவில்லை எனப் பதிவு செய்யப்பட்டது.',
           [
             {
               text: 'சரி',
@@ -175,6 +228,7 @@ export default function CameraScreen() {
                 setPhoto(null);
                 setMatchedProperty(null);
                 setIsSegregated(null);
+                setWasteGiven(true);
                 router.replace('/(tabs)/dashboard');
               }
             }
@@ -285,41 +339,79 @@ export default function CameraScreen() {
                 )}
               </View>
 
-              {/* Segregation Form Checkboxes */}
+              {/* Waste Collection Status Form */}
               <View style={styles.formCard}>
-                <Text style={styles.formTitle}>குப்பையை பிரித்து வழங்கினாரா?</Text>
+                <Text style={styles.formTitle}>குப்பை வழங்கப்பட்டதா? (Waste Collected?)</Text>
                 
-                {/* YES option */}
-                <TouchableOpacity
-                  onPress={() => setIsSegregated(true)}
-                  style={[styles.checkboxRow, isSegregated === true && styles.checkboxRowActive]}
-                >
-                  <Ionicons
-                    name={isSegregated === true ? 'checkbox' : 'square-outline'}
-                    size={22}
-                    color={isSegregated === true ? Colors.paid : Colors.textSecondary}
-                  />
-                  <View style={styles.checkboxLabelContainer}>
-                    <Text style={[styles.checkboxText, isSegregated === true && styles.checkboxTextActive]}>ஆம்</Text>
-                    <Text style={styles.checkboxSubText}>(மக்கும் மற்றும் மக்காத குப்பையாக பிரிக்கப்பட்டது)</Text>
-                  </View>
-                </TouchableOpacity>
+                <View style={styles.optionsRow}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setWasteGiven(true);
+                      setIsSegregated(null);
+                    }}
+                    style={[
+                      styles.optionBtn, 
+                      { borderColor: Colors.paid },
+                      wasteGiven === true ? { backgroundColor: Colors.paid } : { backgroundColor: Colors.white }
+                    ]}
+                  >
+                    <Ionicons name="checkmark-circle" size={18} color={wasteGiven === true ? Colors.white : Colors.paid} style={{ marginRight: 6 }} />
+                    <Text style={[styles.optionBtnText, { color: wasteGiven === true ? Colors.white : Colors.paid }]}>வழங்கப்பட்டது</Text>
+                  </TouchableOpacity>
 
-                {/* NO option */}
-                <TouchableOpacity
-                  onPress={() => setIsSegregated(false)}
-                  style={[styles.checkboxRow, isSegregated === false && styles.checkboxRowActive]}
-                >
-                  <Ionicons
-                    name={isSegregated === false ? 'checkbox' : 'square-outline'}
-                    size={22}
-                    color={isSegregated === false ? Colors.pending : Colors.textSecondary}
-                  />
-                  <View style={styles.checkboxLabelContainer}>
-                    <Text style={[styles.checkboxText, isSegregated === false && styles.checkboxTextActive]}>இல்லை</Text>
-                    <Text style={styles.checkboxSubText}>(குப்பை பிரிக்கப்படவில்லை, எச்சரிக்கை SMS அனுப்பப்படும்)</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setWasteGiven(false);
+                      setIsSegregated(false);
+                    }}
+                    style={[
+                      styles.optionBtn, 
+                      { borderColor: Colors.pending },
+                      wasteGiven === false ? { backgroundColor: Colors.pending } : { backgroundColor: Colors.white }
+                    ]}
+                  >
+                    <Ionicons name="close-circle" size={18} color={wasteGiven === false ? Colors.white : Colors.pending} style={{ marginRight: 6 }} />
+                    <Text style={[styles.optionBtnText, { color: wasteGiven === false ? Colors.white : Colors.pending }]}>வழங்கப்படவில்லை</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {wasteGiven && (
+                  <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 14 }}>
+                    <Text style={styles.formTitle}>குப்பையை பிரித்து வழங்கினாரா? (Is Segregated?)</Text>
+                    
+                    {/* YES option */}
+                    <TouchableOpacity
+                      onPress={() => setIsSegregated(true)}
+                      style={[styles.checkboxRow, isSegregated === true && styles.checkboxRowActive]}
+                    >
+                      <Ionicons
+                        name={isSegregated === true ? 'checkbox' : 'square-outline'}
+                        size={22}
+                        color={isSegregated === true ? Colors.paid : Colors.textSecondary}
+                      />
+                      <View style={styles.checkboxLabelContainer}>
+                        <Text style={[styles.checkboxText, isSegregated === true && styles.checkboxTextActive]}>ஆம்</Text>
+                        <Text style={styles.checkboxSubText}>(மக்கும் மற்றும் மக்காத குப்பையாக பிரிக்கப்பட்டது)</Text>
+                      </View>
+                    </TouchableOpacity>
+
+                    {/* NO option */}
+                    <TouchableOpacity
+                      onPress={() => setIsSegregated(false)}
+                      style={[styles.checkboxRow, isSegregated === false && styles.checkboxRowActive]}
+                    >
+                      <Ionicons
+                        name={isSegregated === false ? 'checkbox' : 'square-outline'}
+                        size={22}
+                        color={isSegregated === false ? Colors.pending : Colors.textSecondary}
+                      />
+                      <View style={styles.checkboxLabelContainer}>
+                        <Text style={[styles.checkboxText, isSegregated === false && styles.checkboxTextActive]}>இல்லை</Text>
+                        <Text style={styles.checkboxSubText}>(குப்பை பிரிக்கப்படவில்லை, எச்சரிக்கை SMS அனுப்பப்படும்)</Text>
+                      </View>
+                    </TouchableOpacity>
                   </View>
-                </TouchableOpacity>
+                )}
               </View>
 
               {/* Submission Action Buttons */}
@@ -739,5 +831,31 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: 'bold',
     fontSize: 13,
+  },
+  optionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  optionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    width: '48%',
+    backgroundColor: Colors.white,
+  },
+  optionBtnActive: {
+    backgroundColor: Colors.primaryLight,
+  },
+  optionBtnText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+  optionBtnTextActive: {
+    color: Colors.white,
   },
 });
