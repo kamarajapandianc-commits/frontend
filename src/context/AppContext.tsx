@@ -19,8 +19,25 @@ import {
 } from '../data/sampleData';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-const BASE_URL = Platform.OS === 'web' ? 'http://localhost:5000' : 'http://10.0.2.2:5000';
+const getApiUrl = () => {
+  if (Platform.OS === 'web') {
+    return 'http://localhost:5000';
+  }
+  
+  // Auto-detect the computer's local IP address from Expo's dev server configuration
+  const hostUri = Constants.expoConfig?.hostUri;
+  if (hostUri) {
+    const ip = hostUri.split(':')[0];
+    return `http://${ip}:5000`;
+  }
+  
+  // Fallbacks
+  return Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
+};
+
+const BASE_URL = getApiUrl();
 
 interface AppContextType {
   isTamil: boolean;
@@ -44,7 +61,7 @@ interface AppContextType {
   addVisit: (visit: Omit<Visit, 'id' | 'visitedAt' | 'officerId' | 'officerName'>) => void;
   addComplaint: (complaint: Omit<Complaint, 'id' | 'createdAt' | 'status'>) => void;
   addNotice: (notice: Omit<Notice, 'id' | 'deliveredStatus'> & { deliveredStatus: Notice['deliveredStatus'] }) => void;
-  addSolidWasteCollection: (collection: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => void;
+  addSolidWasteCollection: (collection: Omit<SolidWasteCollection, 'id' | 'collectedAt'> & { collectedDate?: string }) => void;
   fetchCollectionsByDate: (date: string) => Promise<SolidWasteCollection[]>;
   
   // GPS hook exposure
@@ -364,7 +381,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // 6. Add Solid Waste Collection
-  const addSolidWasteCollection = async (newCol: Omit<SolidWasteCollection, 'id' | 'collectedAt'>) => {
+  const addSolidWasteCollection = async (newCol: Omit<SolidWasteCollection, 'id' | 'collectedAt'> & { collectedDate?: string }) => {
     try {
       const res = await fetch(`${BASE_URL}/api/collections`, {
         method: 'POST',
@@ -374,16 +391,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           wasteGiven: newCol.wasteGiven,
           isSegregated: newCol.isSegregated,
           photoUrl: newCol.photoUri, // Map frontend photoUri to backend photoUrl
-          officerId: currentOfficer?.id || 1
+          officerId: currentOfficer?.id || 1,
+          collectedDate: newCol.collectedDate
         })
       });
 
       if (res.ok) {
-        // Refresh today's collections list from backend database to sync state
-        const todayRes = await fetch(`${BASE_URL}/api/collections/today`);
-        if (todayRes.ok) {
-          const todayData = await todayRes.json();
-          const mappedCols = todayData.map((c: any) => ({
+        // Refresh target date collections list from backend database to sync state
+        const targetDate = newCol.collectedDate || new Date().toISOString().substring(0, 10);
+        const dateRes = await fetch(`${BASE_URL}/api/collections/by-date?date=${targetDate}`);
+        if (dateRes.ok) {
+          const dateData = await dateRes.json();
+          const mappedCols = dateData.map((c: any) => ({
             id: c.id,
             propertyId: c.propertyId,
             collectedAt: c.collectedAt,
@@ -397,7 +416,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             wardNumber: c.wardNumber,
             ownerPhone: c.ownerPhone
           }));
-          setCollections(mappedCols);
+          setCollections(prev => {
+            const otherDates = prev.filter(c => !c.collectedAt.startsWith(targetDate));
+            return [...mappedCols, ...otherDates];
+          });
         }
         return;
       }
@@ -405,10 +427,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Post collection to API failed, using local storage fallback:', (e as any).message);
     }
 
+    const customDate = newCol.collectedDate || new Date().toISOString().substring(0, 10);
+    const timeStr = new Date().toTimeString().split(' ')[0];
     const record: SolidWasteCollection = {
       ...newCol,
       id: `col-${Date.now()}`,
-      collectedAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      collectedAt: `${customDate} ${timeStr}`,
     };
     const updated = [record, ...collections];
     setCollections(updated);

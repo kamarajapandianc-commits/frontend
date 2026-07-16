@@ -104,18 +104,7 @@ function initializeDatabase() {
       }
     });
 
-    // Seed mock properties (houses in Peraiyur) if empty
-    db.get('SELECT COUNT(*) as count FROM properties', (err, row) => {
-      if (row && row.count === 0) {
-        db.run(`INSERT INTO properties (id, property_number, door_number, owner_name, owner_phone, street, ward_number, latitude, longitude, property_type, image_url, verification_status, last_visit_date) VALUES
-          ('prop-1', 'TP-W03-00001', '12/4', 'காமராஜ் பாண்டியன்', '9876543210', 'மெயின் ரோடு', '03', 9.735821, 77.789240, 'Residential', 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?q=80&w=400', 'Verified', '2026-07-14'),
-          ('prop-2', 'TP-W03-00002', '12/5', 'முத்து கிருஷ்ணன்', '9845612307', 'மெயின் ரோடு', '03', 9.736120, 77.790110, 'Residential', 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?q=80&w=400', 'Verified', '2026-07-14'),
-          ('prop-3', 'TP-W03-00003', '5/18', 'சின்னச்சாமி', '9043215789', 'சன்னாசி தெரு', '03', 9.735110, 77.788910, 'Residential', 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?q=80&w=400', 'Verified', '2026-07-14'),
-          ('prop-4', 'TP-W04-00001', '4/110', 'மீனாம்பாள்', '9443210987', 'நேதாஜி ரோடு', '04', 9.738012, 77.792110, 'Residential', 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=400', 'Verified', '2026-07-14'),
-          ('prop-5', 'TP-W05-00001', '8/3B', 'கணேசன் மூர்த்தி', '9150021436', 'பஜார் வீதி', '05', 9.734210, 77.787120, 'Commercial', 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=400', 'Verified', '2026-07-14')`);
-        console.log('Seeded mock properties.');
-      }
-    });
+    // Seed mock properties (houses in Peraiyur) if empty (Removed to allow database clearing)
   });
 }
 
@@ -383,7 +372,7 @@ app.get('/api/reports/waste-summary', (req, res) => {
 
 // 5. Submit a Waste Collection Log
 app.post('/api/collections', (req, res) => {
-  const { propertyId, wasteGiven, isSegregated, photoUrl, officerId } = req.body;
+  const { propertyId, wasteGiven, isSegregated, photoUrl, officerId, collectedDate } = req.body;
   if (!propertyId || wasteGiven === undefined) {
     return res.status(400).json({ error: 'Property ID and waste status are required' });
   }
@@ -394,7 +383,12 @@ app.post('/api/collections', (req, res) => {
     }
 
     const collectionId = `col-${Date.now()}`;
-    const todayDateStr = new Date().toISOString().substring(0, 10);
+    const targetDateStr = collectedDate || new Date().toISOString().substring(0, 10);
+    const timePart = new Date().toTimeString().split(' ')[0]; // HH:MM:SS
+    const collectedAtVal = collectedDate
+      ? `${collectedDate} ${timePart}`
+      : new Date().toISOString().replace('T', ' ').substring(0, 19);
+
     const wasteGivenVal = wasteGiven ? 1 : 0;
     // Segregation is only relevant if they gave waste. If they didn't give waste, segregation is false.
     const isSegVal = (wasteGiven && isSegregated) ? 1 : 0;
@@ -402,8 +396,8 @@ app.post('/api/collections', (req, res) => {
     const initialSmsSent = (wasteGiven && !isSegregated) ? 1 : 0;
 
     db.run(
-      'INSERT INTO collections (id, property_id, waste_given, is_segregated, photo_url, sms_sent, officer_id, collected_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [collectionId, propertyId, wasteGivenVal, isSegVal, photoUrl || '', initialSmsSent, officerId || null, todayDateStr],
+      'INSERT INTO collections (id, property_id, waste_given, is_segregated, photo_url, sms_sent, officer_id, collected_date, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [collectionId, propertyId, wasteGivenVal, isSegVal, photoUrl || '', initialSmsSent, officerId || null, targetDateStr, collectedAtVal],
       async function (insertErr) {
         if (insertErr) {
           console.error(insertErr);
@@ -420,14 +414,14 @@ app.post('/api/collections', (req, res) => {
           );
           // Update actual sms_sent status based on dispatch result
           db.run('UPDATE collections SET sms_sent = ? WHERE id = ?', [smsSent ? 1 : 0, collectionId], () => {
-            updateDailySummary(todayDateStr);
+            updateDailySummary(targetDateStr);
           });
         } else {
-          updateDailySummary(todayDateStr);
+          updateDailySummary(targetDateStr);
         }
 
         // Update last visit date on property
-        db.run('UPDATE properties SET last_visit_date = ? WHERE id = ?', [todayDateStr, propertyId]);
+        db.run('UPDATE properties SET last_visit_date = ? WHERE id = ?', [targetDateStr, propertyId]);
 
         res.status(201).json({
           id: collectionId,
@@ -435,7 +429,7 @@ app.post('/api/collections', (req, res) => {
           wasteGiven,
           isSegregated,
           smsSent: initialSmsSent === 1,
-          collectedAt: new Date().toISOString()
+          collectedAt: collectedAtVal
         });
       }
     );

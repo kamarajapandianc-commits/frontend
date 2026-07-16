@@ -1,32 +1,32 @@
 export const Colors = {
-  primary: '#166534', // Deep Forest Green
-  primaryLight: '#EAF5EC', // Light tint of forest green
-  secondary: '#22C55E', // Vibrant Eco Green
-  background: '#F5F7F6', // Light grayish-green background
-  card: '#FFFFFF',
-  text: '#17201B', // Dark charcoal green
-  textSecondary: '#64748B', // Slate gray
-  border: '#E2E8F0',
+  primary: '#4F46E5', // Premium Royal Indigo
+  primaryLight: '#EEF2FF', // Soft Indigo Light Tint
+  secondary: '#06B6D4', // Vibrant Electric Cyan/Teal
+  background: '#F8FAFC', // Ultra-clean slate background
+  card: '#FFFFFF', // Clean White cards
+  text: '#0F172A', // Deep Slate/Navy Dark text
+  textSecondary: '#475569', // Modern Slate Gray
+  border: '#E2E8F0', // Soft divider border
   
-  // Status Colors
-  paid: '#16A34A', // Success Green
-  pending: '#DC2626', // Danger Red
-  partial: '#F59E0B', // Warning Orange
-  unverified: '#94A3B8', // Neutral Slate
-  blue: '#2563EB', // Info Blue
+  // Status Colors (Vibrant, high-contrast, premium)
+  paid: '#10B981', // Clean Emerald Green (Success)
+  pending: '#EF4444', // Vivid Coral Red (Danger)
+  partial: '#F59E0B', // Amber Gold (Warning)
+  unverified: '#94A3B8', // Soft Slate (Neutral)
+  blue: '#3B82F6', // Royal Blue
   
   // Accent colors
-  accent: '#10B981',
+  accent: '#8B5CF6', // Modern Purple Accent
   white: '#FFFFFF',
-  shadow: '#000000',
+  shadow: '#0F172A', // Dark Slate shadow base
   
   // Dark mode options
   dark: {
-    background: '#111827',
-    card: '#1F2937',
-    text: '#F9FAFB',
-    textSecondary: '#9CA3AF',
-    border: '#374151',
+    background: '#0B0F19', // Deep dark blue-slate background
+    card: '#151F32', // Darker navy-blue card background
+    text: '#F8FAFC', // Crisp white text
+    textSecondary: '#94A3B8', // Slate gray text
+    border: '#1E293B', // Deep slate border
   }
 };
 export default Colors;
